@@ -25,7 +25,7 @@ $("#clogo").src = "img/logo-cream.png"; $("#photo1").src = "img/me.jpg";
 
 /* ---------- card ---------- */
 const VCARD = ["BEGIN:VCARD", "VERSION:3.0", "N:Beseiso;Alexander;;;", "FN:Alexander Beseiso", "ORG:A&A Time Trading", "TITLE:Co-Founder", "TEL;TYPE=CELL:+18018211225", "EMAIL;TYPE=WORK:alexander@aatimetrading.com", "item1.URL:https://aatimetrading.com", "item1.X-ABLabel:Website", "item2.URL:https://www.instagram.com/xander.beseiso", "item2.X-ABLabel:Instagram", "item3.URL:https://www.tiktok.com/@xander.beseiso", "item3.X-ABLabel:TikTok", "END:VCARD"].join("\r\n");
-const VCF_URL = new URL("alexander-beseiso.vcf", location.href).href;
+const VCF_URL = new URL("alexander-beseiso.vcf?v=5", location.href).href;
 const QRS = { contact: [VCF_URL, "They scan, tap the link, then Create New Contact. Includes your photo."], offline: [VCARD, "Works with no signal. Fills in your contact instantly, without the photo."], quote: ["https://aatimetrading.com/?utm_source=business_card", "Opens aatimetrading.com to request a quote."], ig: ["https://www.instagram.com/xander.beseiso", "Opens @xander.beseiso on Instagram."], tt: ["https://www.tiktok.com/@xander.beseiso", "Opens @xander.beseiso on TikTok."] };
 function drawQR(k) { const [d, h] = QRS[k]; $("#qrHint").textContent = h; const q = qrcode(0, "L"); q.addData(d); q.make(); $("#qr").innerHTML = q.createSvgTag({ cellSize: 4, margin: 0, scalable: true }) }
 $("#seg").addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; $$("#seg button").forEach(x => x.classList.toggle("on", x === b)); drawQR(b.dataset.k) });

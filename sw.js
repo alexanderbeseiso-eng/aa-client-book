@@ -1,7 +1,7 @@
 // Caches the app shell so the card and QR open instantly, even offline.
-const V = "aa-v2";
+const V = "aa-v3";
 const SHELL = ["./", "index.html", "styles.css", "app.js", "config.js", "manifest.webmanifest",
-  "vendor/qrcode.min.js", "vendor/supabase.js", "img/me.jpg", "img/logo-cream.png", "img/logo-green.png",
+  "vendor/qrcode.min.js", "vendor/supabase.js", "img/me.jpg", "alexander-beseiso.vcf", "img/logo-cream.png", "img/logo-green.png",
   "icons/icon-192.png", "icons/apple-touch-icon.png"];
 self.addEventListener("install", e => { e.waitUntil(caches.open(V).then(c => c.addAll(SHELL))); self.skipWaiting() });
 self.addEventListener("activate", e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== V).map(k => caches.delete(k))))); self.clients.claim() });

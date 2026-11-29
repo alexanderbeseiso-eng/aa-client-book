@@ -161,3 +161,4 @@ header.top{padding-top:calc(10px + env(safe-area-inset-top))}
 header.top .ic{height:38px;padding:0 12px;font-size:13px}
 header.top .ic.icon{width:38px;padding:0;justify-content:center}
 @media(max-width:380px){header.top img{height:26px}header.top .ic{padding:0 9px}}
+.seg{grid-template-columns:repeat(3,1fr)}

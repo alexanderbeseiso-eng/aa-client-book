@@ -227,6 +227,6 @@ $("#exportBtn").onclick = () => {
 function route() { const v = (location.hash || "#card").slice(1); cur = ["card", "pipeline", "clients", "email", "profile"].includes(v) ? v : "card"; $$(".view").forEach(x => x.classList.toggle("on", x.id === "v-" + cur)); $$("#tabs a").forEach(a => a.classList.toggle("on", a.dataset.v === cur)); scrollTo(0, 0) }
 addEventListener("hashchange", route); route();
 new MutationObserver(() => { for (const c of document.querySelectorAll(".stack td:not([data-l])")) { let i = 0, p = c; while (p = p.previousElementSibling) i += p.colSpan; c.dataset.l = c.closest("table").rows[0].cells[i]?.textContent || "" } }).observe(document.body, { childList: true, subtree: true });
-if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => { });
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").then(r => r.update()).catch(() => { });
 sb.auth.onAuthStateChange((ev) => { if (ev === "SIGNED_OUT") { $("#app").hidden = true; $("#login").hidden = false } });
 startAuth();

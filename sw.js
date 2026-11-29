@@ -1,5 +1,5 @@
 // Caches the app shell so the card and QR open instantly, even offline.
-const V = "aa-v3";
+const V = "aa-v4";
 const SHELL = ["./", "index.html", "styles.css", "app.js", "config.js", "manifest.webmanifest",
   "vendor/qrcode.min.js", "vendor/supabase.js", "img/me.jpg", "alexander-beseiso.vcf", "img/logo-cream.png", "img/logo-green.png",
   "icons/icon-192.png", "icons/apple-touch-icon.png"];
@@ -9,5 +9,5 @@ self.addEventListener("fetch", e => {
   const u = new URL(e.request.url);
   if (e.request.method !== "GET" || u.origin !== location.origin) return; // Supabase calls always go to the network
   // network first so updates land, cache as fallback
-  e.respondWith(fetch(e.request).then(r => { const copy = r.clone(); caches.open(V).then(c => c.put(e.request, copy)); return r }).catch(() => caches.match(e.request).then(m => m || caches.match("index.html"))));
+  e.respondWith(fetch(e.request, { cache: "no-cache" }).then(r => { const copy = r.clone(); caches.open(V).then(c => c.put(e.request, copy)); return r }).catch(() => caches.match(e.request).then(m => m || caches.match("index.html"))));
 });

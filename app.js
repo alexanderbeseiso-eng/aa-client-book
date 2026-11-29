@@ -212,7 +212,7 @@ $("#syncShop").onclick = async () => {
   const b = $("#syncShop"); b.disabled = true; $("#syncMsg").textContent = "Syncing…";
   const { data, error } = await sb.functions.invoke("shopify-sync");
   b.disabled = false;
-  if (error || data?.error) { const code = data?.error || error.message; $("#syncMsg").textContent = code === "shopify_not_configured" ? "Shopify key not added yet." : "Sync failed: " + code; return }
+  if (error || data?.error) { const code = data?.error || error.message; $("#syncMsg").textContent = code === "shopify_not_configured" ? "Shopify keys not added yet." : "Sync failed: " + code; return }
   $("#syncMsg").textContent = `Synced ${data.synced} customers.`; loadAll();
 };
 $("#exportBtn").onclick = () => {

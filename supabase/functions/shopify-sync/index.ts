@@ -1,7 +1,9 @@
 // Pulls Shopify customers (email-list status, orders, spend, tags) into public.shopify_customers.
-// Secrets (set in Supabase → Edge Functions → Secrets):
-//   SHOPIFY_STORE  e.g. your-store.myshopify.com
-//   SHOPIFY_TOKEN  Admin API access token from a Shopify custom app (scope: read_customers)
+// Secrets (set in Supabase -> Edge Functions -> Secrets):
+//   SHOPIFY_STORE          optional, defaults to the A&A store
+//   SHOPIFY_CLIENT_ID      from the app in Shopify's Dev Dashboard (scope: read_customers)
+//   SHOPIFY_CLIENT_SECRET  same app
+// The function trades the client ID + secret for a short-lived Admin API token on each sync.
 import { createClient } from "npm:@supabase/supabase-js@2.45.4";
 
 const cors = {
@@ -28,8 +30,16 @@ Deno.serve(async (req) => {
   const { data: m } = await admin.from("members").select("email").ilike("email", email).maybeSingle();
   if (!m) return json({ error: "not_a_member" }, 403);
 
-  const store = Deno.env.get("SHOPIFY_STORE"), token = Deno.env.get("SHOPIFY_TOKEN");
-  if (!store || !token) return json({ error: "shopify_not_configured" }, 200);
+  const store = Deno.env.get("SHOPIFY_STORE") || "0f4pmj-tv.myshopify.com", cid = Deno.env.get("SHOPIFY_CLIENT_ID"), csec = Deno.env.get("SHOPIFY_CLIENT_SECRET");
+  if (!store || !cid || !csec) return json({ error: "shopify_not_configured" }, 200);
+  const tr = await fetch(`https://${store}/admin/oauth/access_token`, {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({ grant_type: "client_credentials", client_id: cid, client_secret: csec }),
+  });
+  const tj = await tr.json().catch(() => ({}));
+  const token = tj?.access_token;
+  if (!token) return json({ error: "shopify_auth_" + (tj?.error || tr.status), detail: tj?.error_description }, 200);
 
   const rows: Record<string, unknown>[] = [];
   let after: string | null = null;

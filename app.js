@@ -234,29 +234,13 @@ sb.auth.onAuthStateChange((ev) => { if (ev === "SIGNED_OUT") { $("#app").hidden 
 let sourcing = new Map(), photoUrls = new Map();
 const STEPS = [["found", "Watch located"], ["photos", "Photos & video sent to client"], ["price", "Price agreed with supplier"], ["paid", "Client payment cleared"], ["bought", "Purchased from supplier"], ["auth", "Authenticated"], ["shipped", "Shipped to client"], ["delivered", "Delivered"]];
 const refOf = t => (String(t || "").match(/\b(?:m)?\d{5,6}[A-Z]{0,6}(?:-\d{4})?\b/i) || [""])[0].toUpperCase();
-function looks(t) {
-  t = String(t || "").toLowerCase();
-  const pick = (pairs, d) => { for (const [re, v] of pairs) if (re.test(t)) return v; return d };
-  const named = (t.match(/\b(black|white|blue|green|chocolate|brown|silver|grey|gray|slate|champagne|turquoise|mint green|meteorite|mother.of.pearl)\s+(?:sunburst\s+)?dial/) || [])[1];
-  if (named) t = named + " dial " + t.replace(/green crystal/g, "");
-  const dial = pick([[/chocolate|brown|root ?beer/, "#4A2E1F"], [/turquoise|tiffany/, "#3FBFB4"], [/green|hulk|kermit|starbucks/, "#1F5A3A"], [/blue|bluesy|smurf/, "#1D3F8F"], [/mother.of.pearl|mop/, "#EDE8E2"], [/white|polar|panda/, "#F2F0EA"], [/silver|grey|gray|slate|wimbledon/, "#B9BEC2"], [/champagne|gold dial|gold face/, "#D9C08A"], [/meteorite/, "#8E8E8E"]], "#141414");
-  const bezel = pick([[/pepsi|blro/, ["#B3242B", "#1D3F8F"]], [/batman|blnr/, ["#1D3F8F", "#141414"]], [/sprite|vtnr/, ["#2E7D3A", "#141414"]], [/bruce wayne|grnr/, ["#3A3A3A", "#141414"]], [/root ?beer|chnr/, ["#4A2E1F", "#141414"]], [/starbucks|\blv\b|kermit|126610lv/, ["#1F6B3A", "#1F6B3A"]], [/hulk|\blb\b|bluesy|126613|116613|126619|116619|116610lv|smurf/, null], [/datejust|day.date|wimbledon|fluted|president/, ["#D9C08A", "#D9C08A"]], [/explorer ii|226570|polar/, ["#C9CDD1", "#C9CDD1"]], [/explorer|oyster perpetual|\bop\b|124300|124270|air.?king|1601|milgauss|116400|16570|226570/, ["#C9CDD1", "#C9CDD1"]], [/daytona|panda/, ["#141414", "#141414"]]], ["#141414", "#141414"]);
-  const b = bezel || (/hulk/.test(t) ? ["#1F6B3A", "#1F6B3A"] : ["#1D3F8F", "#1D3F8F"]);
-  const ref = (t.match(/\b(\d{5,6})/) || [])[1] || "";
-  const gold = (/two.?tone|rolesor|yellow gold|gold\b|18k|tt\b/.test(t) && !/white gold/.test(t)) || /^(1283|2283|1268|2283|1166|1265|1286|2265)/.test(ref) || /^126613|^116613|^1266[0-9]3$|^1263[0-9]3$/.test(ref);
-  const fluted = /datejust|day.date|wimbledon|fluted|president/.test(t) || /^(1282|1283|2282|2283|2283|1263[0-9]4|1263[0-9]3|1262[0-9]4|116234|116233|1270)/.test(ref);
-  const chrono = /daytona|chrono|speedmaster/.test(t);
-  return { dial, b: fluted && !bezel ? ["#D9C08A", "#D9C08A"] : (fluted ? ["#D9C08A","#D9C08A"] : b), gold, chrono, fluted };
+const safeUrl = u => /^https:\/\//i.test(String(u || "").trim()) ? String(u).trim() : "";
+function cardImg(s, c, ref) {
+  const src = (s.photo_path && photoUrls.get(s.photo_path)) || safeUrl(s.image_url);
+  if (src) return `<img src="${esc(src)}" alt="" referrerpolicy="no-referrer" onerror="this.remove()">`;
+  return `<div class="ph"><b>${esc(ref || "No ref.")}</b><span>${esc((c.watch_requested || "").slice(0, 60))}</span><em>Add an image</em></div>`;
 }
-function watchSVG(t) {
-  const L = looks(t), steel = "#D5D8DB", gold = "#C9A452", metal = L.gold ? gold : steel;
-  const light = ["#F2F0EA", "#EDE8E2", "#B9BEC2", "#D9C08A", "#3FBFB4"].includes(L.dial), mark = light ? "#1A1A1A" : "#F4F1E8";
-  let ticks = ""; for (let i = 0; i < 12; i++) { const a = i * 30 * Math.PI / 180, r1 = i % 3 ? 52 : 50, r2 = 60, x1 = 100 + r1 * Math.sin(a), y1 = 100 - r1 * Math.cos(a), x2 = 100 + r2 * Math.sin(a), y2 = 100 - r2 * Math.cos(a); ticks += `<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="${i % 3 ? mark : (L.gold ? gold : "#E8E8E8")}" stroke-width="${i % 3 ? 3 : 5}" stroke-linecap="round"/>` }
-  const bez = L.fluted ? `<circle cx="100" cy="100" r="80" fill="${L.b[0]}"/>${Array.from({ length: 48 }, (_, i) => { const a = i * 7.5 * Math.PI / 180; return `<line x1="${(100 + 70 * Math.sin(a)).toFixed(1)}" y1="${(100 - 70 * Math.cos(a)).toFixed(1)}" x2="${(100 + 80 * Math.sin(a)).toFixed(1)}" y2="${(100 - 80 * Math.cos(a)).toFixed(1)}" stroke="rgba(0,0,0,.18)" stroke-width="1.4"/>` }).join("")}`
-    : `<path d="M100 20a80 80 0 0 1 0 160" fill="${L.b[1]}"/><path d="M100 180a80 80 0 0 1 0-160" fill="${L.b[0]}"/><circle cx="100" cy="27" r="3" fill="${metal}"/>`;
-  const subs = L.chrono ? [[-28, 8], [28, 8], [0, 30]].map(([x, y]) => `<circle cx="${100 + x}" cy="${100 + y}" r="11" fill="none" stroke="${mark}" stroke-width="1.4" opacity=".7"/>`).join("") : "";
-  return `<svg viewBox="0 0 200 300" aria-hidden="true"><rect x="62" y="0" width="76" height="70" rx="10" fill="${metal}"/><rect x="62" y="230" width="76" height="70" rx="10" fill="${metal}"/><rect x="62" y="0" width="76" height="300" fill="none"/><g transform="translate(0,50)"><circle cx="100" cy="100" r="90" fill="${metal}"/><rect x="186" y="92" width="10" height="16" rx="3" fill="${metal}"/>${bez}<circle cx="100" cy="100" r="64" fill="${L.dial}"/>${ticks}${subs}<line x1="100" y1="100" x2="100" y2="62" stroke="${mark}" stroke-width="5" stroke-linecap="round"/><line x1="100" y1="100" x2="132" y2="118" stroke="${mark}" stroke-width="4" stroke-linecap="round"/><line x1="100" y1="112" x2="100" y2="46" stroke="#C8102E" stroke-width="1.6"/><circle cx="100" cy="100" r="4" fill="${mark}"/><circle cx="100" cy="100" r="80" fill="url(#g)" opacity=".18"/></g><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/></linearGradient></defs></svg>`;
-}
+const imgSearch = c => "https://www.google.com/search?tbm=isch&q=" + encodeURIComponent(("Rolex " + (refOf(c.watch_requested) || "") + " " + (c.watch_requested || "")).trim().slice(0, 120));
 async function loadSourcing() {
   const { data, error } = await sb.from("sourcing").select("*");
   if (error) return;
@@ -272,17 +256,18 @@ function renderSource() {
   $("#sTot").innerHTML = rows.length ? `${rows.length} to source · <b class="s">${money(tot)}</b>` : "";
   $("#sgrid").innerHTML = rows.length ? rows.map(c => {
     const s = sourcing.get(c.id) || { steps: {} }, done = STEPS.filter(([k]) => s.steps[k]).length, ref = refOf(c.watch_requested || c.pref_models), started = s.started_at ? Date.parse(s.started_at) : null, v = value(c);
-    const img = s.photo_path && photoUrls.get(s.photo_path) ? `<img src="${esc(photoUrls.get(s.photo_path))}" alt="">` : watchSVG([c.watch_requested, c.pref_models, c.dial_color].join(" "));
+    const img = cardImg(s, c, ref);
     return `<div class="sc" data-sid="${c.id}"><div class="sc-img">${img}${ref ? `<span class="tag">${esc(ref)}</span>` : ""}</div><div class="sc-b"><div class="who">${esc(name(c))}</div><div class="what">${esc(c.watch_requested || "Watch not specified")}</div><div class="m row" style="gap:6px">${v.v ? `<span class="chip s">${money(v.v)}${v.est ? " est" : ""}</span>` : ""}${c.set_includes ? `<span class="chip">${esc(c.set_includes)}</span>` : ""}<span class="chip">${esc(c.owner)}</span><span class="chip">${started ? "Sourcing " + ago(started).toLowerCase() : "Sourcing"}</span></div><div class="prog" title="${done} of ${STEPS.length} steps"><i style="width:${done / STEPS.length * 100}%"></i></div><div class="small muted">${done ? `Next: ${esc((STEPS.find(([k]) => !s.steps[k]) || ["", "All done"])[1])}` : "Next: Watch located"}</div></div></div>`;
   }).join("") : '<div class="empty">Nobody is in Sourcing right now. Move a client to Sourcing and they appear here.</div>';
 }
 function openSource(c) {
   const s = sourcing.get(c.id) || { client_id: c.id, steps: {} }, draftS = { steps: { ...s.steps }, supplier: s.supplier || "", buy_price: s.buy_price ?? "", notes: s.notes || "" }, v = value(c);
-  const img = s.photo_path && photoUrls.get(s.photo_path) ? `<img src="${esc(photoUrls.get(s.photo_path))}" alt="" style="width:100%;display:block">` : `<div class="sc-img">${watchSVG([c.watch_requested, c.pref_models, c.dial_color].join(" "))}</div>`;
+  const img = `<div class="sc-img">${cardImg(s, c, refOf(c.watch_requested || c.pref_models))}</div>`;
   $("#sheetBd").innerHTML = `<div class="row"><button class="btn ghost" id="closeS2">Close</button><span style="flex:1"></span><button class="btn" id="saveSrc">Save</button></div>
   <h1 style="margin:14px 0 2px">${esc(c.watch_requested || "Watch not specified")}</h1><p class="muted" style="margin:0">For ${esc(name(c))}${refOf(c.watch_requested) ? " · ref. " + esc(refOf(c.watch_requested)) : ""}</p>
   <div class="shero">${img}</div>
-  <div class="row" style="margin-top:10px"><label class="btn ghost" style="display:inline-flex;align-items:center;margin:0;color:var(--ink)">${s.photo_path ? "Replace photo" : "Add photo of the actual watch"}<input type="file" accept="image/*" id="srcPhoto" hidden></label><span class="small muted" id="photoMsg"></span></div>
+  <div class="row" style="margin-top:10px"><a class="btn ghost" href="${esc(imgSearch(c))}" target="_blank" rel="noopener" style="display:inline-flex;align-items:center;text-decoration:none">Find image</a><label class="btn ghost" style="display:inline-flex;align-items:center;margin:0;color:var(--ink)">${s.photo_path ? "Replace photo" : "Upload photo of the actual watch"}<input type="file" accept="image/*" id="srcPhoto" hidden></label><span class="small muted" id="photoMsg"></span></div>
+  <label for="sImg">Reference image link (paste an image address)</label><div class="row"><input id="sImg" type="url" inputmode="url" placeholder="https://…" value="${esc(s.image_url || "")}" style="flex:1"><button class="btn ghost" id="sImgGo" type="button">Show</button></div>
   <div class="sec"><h3>What they want</h3><div class="kv"><div><b class="s">${v.v ? money(v.v) : "—"}</b><span>${v.est ? "budget" : "deal value"}</span></div><div><b>${esc(c.set_includes || "—")}</b><span>set</span></div><div><b>${esc(c.dial_color || "—")}</b><span>dial</span></div><div><b>${esc(c.new_or_vintage || "—")}</b><span>new or vintage</span></div></div>${c.notes ? `<p class="small" style="margin:10px 0 0">${esc(c.notes)}</p>` : ""}</div>
   <div class="sec"><h3>Progress</h3><div class="steps">${STEPS.map(([k, l]) => `<label><input type="checkbox" data-step="${k}" ${draftS.steps[k] ? "checked" : ""}>${esc(l)}<span class="when">${draftS.steps[k] ? esc(String(draftS.steps[k]).slice(0, 10)) : ""}</span></label>`).join("")}</div></div>
   <div class="sec"><h3>Deal</h3><div class="grid2"><div><label for="sSup">Supplier / dealer</label><input id="sSup" value="${esc(draftS.supplier)}"></div><div><label for="sBuy">Our buy price ($)</label><input id="sBuy" type="number" inputmode="decimal" class="s" value="${esc(draftS.buy_price)}"></div></div>
@@ -300,11 +285,12 @@ function openSource(c) {
   $("#markBought").onclick = async () => { await saveSrc(); await moveStage(c.id, "Bought"); $("#sheet").classList.remove("on"); loadAll() };
   async function saveSrc() {
     const steps = Object.fromEntries(Object.entries(draftS.steps).filter(([, v]) => v));
-    const row = { client_id: c.id, steps, supplier: $("#sSup").value.trim(), buy_price: $("#sBuy").value === "" ? null : num($("#sBuy").value), notes: $("#sNotes").value };
+    const row = { client_id: c.id, steps, supplier: $("#sSup").value.trim(), buy_price: $("#sBuy").value === "" ? null : num($("#sBuy").value), notes: $("#sNotes").value, image_url: safeUrl($("#sImg").value) || null };
     const { error } = await sb.from("sourcing").upsert(row);
     $("#srcMsg").textContent = error ? "Couldn't save: " + error.message : "Saved."; if (!error) { toast("Saved"); loadSourcing() }
   }
   $("#saveSrc").onclick = saveSrc;
+  $("#sImgGo").onclick = async () => { const u = safeUrl($("#sImg").value); if ($("#sImg").value && !u) { $("#srcMsg").textContent = "Use a link that starts with https://"; return } const { error } = await sb.from("sourcing").upsert({ client_id: c.id, image_url: u || null }); if (error) { $("#srcMsg").textContent = "Couldn't save: " + error.message; return } s.image_url = u; await loadSourcing(); openSource(clients.find(x => x.id === c.id)) };
   $("#srcPhoto").onchange = async e => {
     const f = e.target.files[0]; if (!f) return; $("#photoMsg").textContent = "Uploading…";
     const blob = await shrink(f), path = `${c.id}/${Date.now()}.jpg`;

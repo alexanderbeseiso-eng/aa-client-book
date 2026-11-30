@@ -180,3 +180,9 @@ nav.tabs a{font-size:11px;padding-inline:0}
 .steps input{width:20px;min-height:20px;accent-color:#2E6B52}
 .steps .when{margin-left:auto;font-size:12px;color:var(--mute)}
 .shero{border-radius:14px;overflow:hidden;margin-top:12px}
+.sc-img{background:var(--sand)}
+.sc-img .ph{display:grid;place-items:center;text-align:center;gap:4px;padding:16px;color:var(--mute)}
+.sc-img .ph b{font-family:"Cormorant Garamond",serif;font-size:30px;color:var(--ink)}
+.sc-img .ph span{font-size:13px;max-width:28ch}.sc-img .ph em{font-style:normal;font-size:12px;border:1px solid var(--line);border-radius:999px;padding:2px 10px;margin-top:4px}
+.sc-img img{object-fit:contain;background:#fff}
+.sc-img:has(img) .tag{z-index:1}

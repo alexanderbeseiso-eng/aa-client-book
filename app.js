@@ -143,7 +143,7 @@ function field(f, c) {
 const digits = p => String(p || "").replace(/[^\d+]/g, "");
 function openClient(c) {
   openId = c.id; draft = { ...c }; dirty = false; const s = shopFor(c), items = tlOf(c).slice().reverse();
-  $("#sheetBd").innerHTML = `<div class="row"><button class="btn ghost" id="closeS">Close</button><span style="flex:1"></span><button class="btn" id="saveS">Save</button></div>
+  $("#sheetBd").innerHTML = `<div class="row sbar"><button class="btn ghost" id="closeS">Close</button><span style="flex:1"></span><button class="btn" id="saveS">Save</button></div>
   <h1 style="margin:14px 0 2px">${esc(name(c))}</h1>${c.watch_name ? `<p style="margin:0 0 2px">${esc([c.watch_name, c.reference].filter(Boolean).join(" · "))}${specLine(c) ? " · " + esc(specLine(c)) : ""}</p>` : ""}<p class="muted" style="margin:0">${esc(c.status)} · ${ago(lastTouch(c))}${needsFollow(c) ? ' · <span class="chip f">Follow up</span>' : ""}</p>
   <div class="row" style="margin-top:10px">${c.phone ? `<a class="btn ghost" href="sms:${esc(digits(c.phone))}">Text</a><a class="btn ghost" href="tel:${esc(digits(c.phone))}">Call</a>` : ""}${c.email ? `<a class="btn ghost" href="mailto:${esc(c.email)}">Email</a>` : ""}</div>
   <div class="sec"><h3>Shopify</h3>${s ? `<div class="kv"><div><b>${s.marketing_state === "SUBSCRIBED" ? "Yes" : "No"}</b><span>on email list</span></div><div><b>${s.orders}</b><span>orders</span></div><div><b class="s">${money(+s.spent)}</b><span>total spent</span></div></div>${(s.tags || []).length ? `<p class="small" style="margin:8px 0 0">${s.tags.map(t => `<span class="chip">${esc(t)}</span>`).join(" ")}</p>` : ""}` : `<p class="muted small">${c.email ? (shopList.length ? "No Shopify customer with this email." : "Sync Shopify from the Email list tab.") : "Add an email to match them in Shopify."}</p>`}</div>
@@ -159,7 +159,7 @@ function openClient(c) {
   $("#tlAdd").onclick = async () => { const t = $("#tlX").value.trim(); if (!t) return; const b = $("#tlAdd"); b.disabled = true; const { error } = await sb.from("timeline").insert({ client_id: c.id, happened_on: $("#tlD").value || today(), kind: $("#tlT").value, body: t }); b.disabled = false; if (error) { toast("Couldn't add: " + error.message); return } $("#tlX").value = ""; toast("Added to timeline"); await loadAll() };
   $("#delC").onclick = () => { const b = $("#delC"); if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = "Tap again to delete permanently"; return } sb.from("clients").delete().eq("id", c.id).then(({ error }) => { if (error) toast(error.message); else { $("#sheet").classList.remove("on"); openId = null; toast("Client deleted"); loadAll() } }) };
 }
-function refreshOpen() { const c = clients.find(x => x.id === openId); if (c && !dirty && $("#sheet").classList.contains("on") && $("#sheetBd #saveS")) openClient(c) }
+function refreshOpen() { const c = clients.find(x => x.id === openId); if (c && !dirty && $("#sheet").classList.contains("on") && $("#sheetBd #saveS")) { const bd = $("#sheetBd"), y = bd.scrollTop, f = document.activeElement && document.activeElement.id; openClient(c); bd.scrollTop = y; if (f && $("#" + f)) $("#" + f).focus({ preventScroll: true }) } }
 function closeSheet() { if (dirty && !$("#sheet").dataset.warned) { $("#sheet").dataset.warned = 1; $("#saveMsg").textContent = "You have unsaved changes. Tap Close again to discard them."; return } delete $("#sheet").dataset.warned; $("#sheet").classList.remove("on"); openId = null; dirty = false }
 async function saveClient() {
   const b = $("#saveS"); b.disabled = true; $("#saveMsg").textContent = "Saving…";
@@ -268,12 +268,12 @@ function renderSource() {
 function openSource(c) {
   const s = sourcing.get(c.id) || { client_id: c.id, steps: {} }, draftS = { steps: { ...s.steps }, supplier: s.supplier || "", buy_price: s.buy_price ?? "", notes: s.notes || "" }, v = value(c);
   const img = `<div class="sc-img">${cardImg(s, c, wRef(s, c))}</div>`;
-  $("#sheetBd").innerHTML = `<div class="row"><button class="btn ghost" id="closeS2">Close</button><span style="flex:1"></span><button class="btn" id="saveSrc">Save</button></div>
+  $("#sheetBd").innerHTML = `<div class="row sbar"><button class="btn ghost" id="closeS2">Close</button><span style="flex:1"></span><button class="btn" id="saveSrc">Save</button></div>
   <h1 style="margin:14px 0 2px">${esc(wName(s, c))}</h1><p class="muted" style="margin:0">For ${esc(name(c))}${wRef(s, c) ? " · ref. " + esc(wRef(s, c)) : ""}</p>
   <div class="shero">${img}</div>
   <div class="row" style="margin-top:10px"><a class="btn ghost" href="${esc(imgSearch(c, s))}" target="_blank" rel="noopener" style="display:inline-flex;align-items:center;text-decoration:none">Find image</a><label class="btn ghost" style="display:inline-flex;align-items:center;margin:0;color:var(--ink)">${s.photo_path ? "Replace photo" : "Upload photo of the actual watch"}<input type="file" accept="image/*" id="srcPhoto" hidden></label><span class="small muted" id="photoMsg"></span></div>
   <label for="sImg">Reference image link (paste an image address)</label><div class="row"><input id="sImg" type="url" inputmode="url" placeholder="https://…" value="${esc(s.image_url || "")}" style="flex:1"><button class="btn ghost" id="sImgGo" type="button">Show</button></div>
-  <div class="sec"><h3>Watch details</h3><p class="small muted" style="margin:0 0 4px">What the client asked for: ${esc(c.watch_requested || "not specified")}</p><div class="grid2">${SPECS.map(([k, l, ph]) => `<div><label for="sp_${k}">${l}</label><input id="sp_${k}" data-spec="${k}" placeholder="${esc(ph)}" value="${esc(c[k] || "")}"></div>`).join("")}</div></div>
+  <div class="sec"><h3>Watch details</h3><p class="small muted" style="margin:0 0 4px">What the client asked for: ${esc(c.watch_requested || "not specified")}</p><div class="grid2">${SPECS.map(([k, l, ph]) => `<div><label for="sp_${k}">${l}</label><input id="sp_${k}" data-spec="${k}" value="${esc(c[k] || "")}"></div>`).join("")}</div></div>
   <div class="sec"><h3>What they want</h3><div class="kv"><div><b class="s">${v.v ? money(v.v) : "—"}</b><span>${v.est ? "budget" : "deal value"}</span></div><div><b>${esc(c.new_or_vintage || "—")}</b><span>new or vintage</span></div></div>${c.notes ? `<p class="small" style="margin:10px 0 0">${esc(c.notes)}</p>` : ""}</div>
   <div class="sec"><h3>Progress</h3><div class="steps">${STEPS.map(([k, l]) => `<label><input type="checkbox" data-step="${k}" ${draftS.steps[k] ? "checked" : ""}>${esc(l)}<span class="when">${draftS.steps[k] ? esc(String(draftS.steps[k]).slice(0, 10)) : ""}</span></label>`).join("")}</div></div>
   <div class="sec"><h3>Deal</h3><div class="grid2"><div><label for="sSup">Supplier / dealer</label><input id="sSup" value="${esc(draftS.supplier)}"></div><div><label for="sBuy">Our buy price ($)</label><input id="sBuy" type="number" inputmode="decimal" class="s" value="${esc(draftS.buy_price)}"></div></div>
@@ -296,7 +296,7 @@ function openSource(c) {
     const r1 = await sb.from("clients").update(specs).eq("id", c.id);
     const { error } = r1.error ? r1 : await sb.from("sourcing").upsert(row);
     if (!r1.error) Object.assign(c, specs);
-    $("#srcMsg").textContent = error ? "Couldn't save: " + error.message : "Saved."; if (!error) { toast("Saved everywhere"); loadAll() }
+    $("#srcMsg").textContent = error ? "Couldn't save: " + error.message : "Saved."; if (!error) { toast("Saved everywhere"); const h = $("#sheetBd h1"); if (h) h.textContent = wName(s, c); loadAll() }
   }
   $("#saveSrc").onclick = saveSrc;
   $("#sImgGo").onclick = async () => { const u = safeUrl($("#sImg").value); if ($("#sImg").value && !u) { $("#srcMsg").textContent = "Use a link that starts with https://"; return } const { error } = await sb.from("sourcing").upsert({ client_id: c.id, image_url: u || null }); if (error) { $("#srcMsg").textContent = "Couldn't save: " + error.message; return } s.image_url = u; await loadSourcing(); openSource(clients.find(x => x.id === c.id)) };

@@ -96,7 +96,7 @@ document.addEventListener("visibilitychange", () => { if (!document.hidden && me
 /* ---------- render ---------- */
 function renderAll() { renderBoard(); renderList(); if (typeof renderSource === "function") renderSource(); renderEmail(); renderProfile(); $("#fcount").textContent = clients.filter(needsFollow).length }
 function filtered() { const o = $("#ownF").value; return clients.filter(c => (!o || c.owner === o) && (!onlyFollow || needsFollow(c))) }
-function card(c) { const v = value(c), f = needsFollow(c); return `<div class="cc" draggable="true" data-id="${c.id}"><div class="n">${esc(name(c))}</div><div class="w">${esc(c.watch_requested || "No watch named")}</div><div class="m"><button class="chip st" data-move="${c.id}">${esc(c.status)} ▾</button>${v.v ? `<span class="chip s">${money(v.v)}${v.est ? " est" : ""}</span>` : ""}${f ? '<span class="chip f">Follow up</span>' : ""}<span class="chip">${esc(c.owner)}</span>${mailChip(c)}</div></div>` }
+function card(c) { const v = value(c), f = needsFollow(c); return `<div class="cc" draggable="true" data-id="${c.id}"><div class="n">${esc(name(c))}</div><div class="w">${esc(c.watch_name ? [c.watch_name, c.reference].filter(Boolean).join(" · ") : (c.watch_requested || "No watch named"))}</div><div class="m"><button class="chip st" data-move="${c.id}">${esc(c.status)} ▾</button>${v.v ? `<span class="chip s">${money(v.v)}${v.est ? " est" : ""}</span>` : ""}${f ? '<span class="chip f">Follow up</span>' : ""}<span class="chip">${esc(c.owner)}</span>${mailChip(c)}</div></div>` }
 function renderBoard() {
   const list = filtered(); let tot = 0;
   $("#board").innerHTML = STAGES.filter(s => !(hideClosed && CLOSED.includes(s))).map(s => { const rs = list.filter(c => c.status === s); const sum = rs.reduce((a, c) => a + value(c).v, 0); if (!CLOSED.includes(s)) tot += sum; return `<div class="col" data-s="${esc(s)}"><div class="colh"><b>${esc(s)} · ${rs.length}</b><span class="s">${sum ? money(sum) : ""}</span></div>${rs.length ? rs.map(card).join("") : '<div class="empty small">Nobody here</div>'}</div>` }).join("");
@@ -105,7 +105,7 @@ function renderBoard() {
 function renderList() {
   const q = $("#q").value.toLowerCase().trim(), s = $("#stF").value;
   const list = filtered().filter(c => (!s || c.status === s) && (!q || Object.values(c).join(" ").toLowerCase().includes(q))).sort((a, b) => (lastTouch(b) || 0) - (lastTouch(a) || 0));
-  $("#tbl tbody").innerHTML = list.length ? list.map(c => { const v = value(c); return `<tr class="click" data-id="${c.id}"><td><b>${esc(name(c))}</b>${needsFollow(c) ? ' <span class="chip f">Follow up</span>' : ""}</td><td>${esc(c.status)}</td><td>${esc(c.watch_requested || "—")}</td><td class="num s">${v.v ? money(v.v) + (v.est ? " est" : "") : "—"}</td><td>${ago(lastTouch(c))}</td><td>${mailChip(c) || '<span class="muted">—</span>'}</td></tr>` }).join("") : `<tr><td colspan="6" class="empty">${clients.length ? "No clients match." : "No clients yet."}</td></tr>`;
+  $("#tbl tbody").innerHTML = list.length ? list.map(c => { const v = value(c); return `<tr class="click" data-id="${c.id}"><td><b>${esc(name(c))}</b>${needsFollow(c) ? ' <span class="chip f">Follow up</span>' : ""}</td><td>${esc(c.status)}</td><td>${esc(c.watch_name ? [c.watch_name, c.reference, c.dial_color].filter(Boolean).join(" · ") : (c.watch_requested || "—"))}</td><td class="num s">${v.v ? money(v.v) + (v.est ? " est" : "") : "—"}</td><td>${ago(lastTouch(c))}</td><td>${mailChip(c) || '<span class="muted">—</span>'}</td></tr>` }).join("") : `<tr><td colspan="6" class="empty">${clients.length ? "No clients match." : "No clients yet."}</td></tr>`;
 }
 function renderEmail() {
   const k = $("#ekv"), tb = $("#etbl tbody");
@@ -121,7 +121,7 @@ const MODELS = [["Submariner", /submariner|\bsub\b|12406|12661|11661|1661|bluesy
 function renderProfile() {
   const bought = clients.filter(c => c.status === "Bought"); const rev = bought.reduce((a, c) => a + value(c).v, 0); const est = bought.some(c => value(c).est);
   $("#stats").innerHTML = `<div class="stat"><b>${121 + bought.length}</b><span>watches sold · 121 on Grailzee + ${bought.length} through your client book</span></div><div class="stat"><b class="s">${money(rev)}</b><span>client-book revenue${est ? " (some estimated from budget)" : ""}</span></div><div class="stat"><b>${clients.length}</b><span>clients in your book</span></div>`;
-  const cnt = MODELS.map(([n, re]) => [n, clients.filter(c => re.test(String(c.watch_requested).toLowerCase())).length]).filter(x => x[1]).sort((a, b) => b[1] - a[1]).slice(0, 8); const mx = cnt.length ? cnt[0][1] : 1;
+  const cnt = MODELS.map(([n, re]) => [n, clients.filter(c => re.test([c.watch_requested, c.watch_name, c.reference].join(" ").toLowerCase())).length]).filter(x => x[1]).sort((a, b) => b[1] - a[1]).slice(0, 8); const mx = cnt.length ? cnt[0][1] : 1;
   $("#bars").innerHTML = cnt.length ? cnt.map(([n, c]) => `<div class="bar"><span>${esc(n)}</span><i style="width:${Math.max(4, c / mx * 100)}%"></i><em>${c}</em></div>`).join("") : '<p class="empty">No requests yet.</p>';
 }
 
@@ -129,8 +129,9 @@ function renderProfile() {
 let openId = null, draft = null, dirty = false;
 const F = (k, l, type = "text", opts) => ({ k, l, type, opts });
 const GROUPS = [["Contact", [F("first_name", "First name"), F("last_name", "Last name"), F("phone", "Phone", "tel"), F("email", "Email", "email"), F("location", "Location"), F("instagram", "Instagram"), F("tiktok", "TikTok"), F("linkedin", "LinkedIn")]],
-["Deal", [F("status", "Stage", "select", STAGES), F("owner", "Owner", "select", ["Alexander", "Arturo"]), F("watch_requested", "Watch requested", "area"), F("deal_value", "Deal value ($)", "number"), F("budget", "Budget"), F("set_includes", "Set includes"), F("source", "Source"), F("last_emailed", "Last emailed", "date"), F("last_reply", "Last reply", "date"), F("previous_purchases", "Previous purchases")]],
-["Preferences", [F("pref_brands", "Brands"), F("pref_models", "Models / references"), F("dial_color", "Dial color"), F("case_size", "Case size"), F("wrist_size", "Wrist size"), F("new_or_vintage", "New or vintage", "select", ["", "New", "Vintage", "Either"]), F("birthday", "Birthday"), F("anniversary", "Anniversary")]],
+["Deal", [F("status", "Stage", "select", STAGES), F("owner", "Owner", "select", ["Alexander", "Arturo"]), F("watch_requested", "Watch requested", "area"), F("deal_value", "Deal value ($)", "number"), F("budget", "Budget"), F("source", "Source"), F("last_emailed", "Last emailed", "date"), F("last_reply", "Last reply", "date"), F("previous_purchases", "Previous purchases")]],
+["Watch", [F("watch_name", "Watch name"), F("reference", "Reference number"), F("dial_color", "Dial color"), F("bezel", "Bezel"), F("bracelet", "Bracelet"), F("case_size", "Case size"), F("case_material", "Case material"), F("watch_year", "Year / card date"), F("condition", "Condition"), F("set_includes", "Box & papers")]],
+["Preferences", [F("pref_brands", "Brands"), F("pref_models", "Other models / references"), F("wrist_size", "Wrist size"), F("new_or_vintage", "New or vintage", "select", ["", "New", "Vintage", "Either"]), F("birthday", "Birthday"), F("anniversary", "Anniversary")]],
 ["About them", [F("notes", "Client notes", "area")]]];
 const SENS = ["phone", "email", "deal_value", "budget"];
 function field(f, c) {
@@ -143,7 +144,7 @@ const digits = p => String(p || "").replace(/[^\d+]/g, "");
 function openClient(c) {
   openId = c.id; draft = { ...c }; dirty = false; const s = shopFor(c), items = tlOf(c).slice().reverse();
   $("#sheetBd").innerHTML = `<div class="row"><button class="btn ghost" id="closeS">Close</button><span style="flex:1"></span><button class="btn" id="saveS">Save</button></div>
-  <h1 style="margin:14px 0 2px">${esc(name(c))}</h1><p class="muted" style="margin:0">${esc(c.status)} · ${ago(lastTouch(c))}${needsFollow(c) ? ' · <span class="chip f">Follow up</span>' : ""}</p>
+  <h1 style="margin:14px 0 2px">${esc(name(c))}</h1>${c.watch_name ? `<p style="margin:0 0 2px">${esc([c.watch_name, c.reference].filter(Boolean).join(" · "))}${specLine(c) ? " · " + esc(specLine(c)) : ""}</p>` : ""}<p class="muted" style="margin:0">${esc(c.status)} · ${ago(lastTouch(c))}${needsFollow(c) ? ' · <span class="chip f">Follow up</span>' : ""}</p>
   <div class="row" style="margin-top:10px">${c.phone ? `<a class="btn ghost" href="sms:${esc(digits(c.phone))}">Text</a><a class="btn ghost" href="tel:${esc(digits(c.phone))}">Call</a>` : ""}${c.email ? `<a class="btn ghost" href="mailto:${esc(c.email)}">Email</a>` : ""}</div>
   <div class="sec"><h3>Shopify</h3>${s ? `<div class="kv"><div><b>${s.marketing_state === "SUBSCRIBED" ? "Yes" : "No"}</b><span>on email list</span></div><div><b>${s.orders}</b><span>orders</span></div><div><b class="s">${money(+s.spent)}</b><span>total spent</span></div></div>${(s.tags || []).length ? `<p class="small" style="margin:8px 0 0">${s.tags.map(t => `<span class="chip">${esc(t)}</span>`).join(" ")}</p>` : ""}` : `<p class="muted small">${c.email ? (shopList.length ? "No Shopify customer with this email." : "Sync Shopify from the Email list tab.") : "Add an email to match them in Shopify."}</p>`}</div>
   <div class="sec"><h3>Timeline</h3><div class="grid2"><div><label for="tlT">Type</label><select id="tlT"><option>Call</option><option>Text</option><option>Email</option><option>Met in person</option><option>Quote sent</option><option>Note</option></select></div><div><label for="tlD">Date</label><input id="tlD" type="date" value="${today()}"></div></div><label for="tlX">What happened</label><textarea id="tlX" style="min-height:60px"></textarea><div class="row" style="margin-top:8px"><button class="btn ghost" id="tlAdd">Add to timeline</button></div>
@@ -217,7 +218,7 @@ $("#syncShop").onclick = async () => {
   $("#syncMsg").textContent = `Synced ${data.synced} customers.`; loadAll();
 };
 $("#exportBtn").onclick = () => {
-  const cols = ["first_name", "last_name", "status", "owner", "phone", "email", "location", "watch_requested", "budget", "deal_value", "set_includes", "source", "instagram", "tiktok", "linkedin", "previous_purchases", "notes", "pref_brands", "pref_models", "dial_color", "case_size", "wrist_size", "new_or_vintage", "birthday", "anniversary", "last_emailed", "last_reply", "created_at"];
+  const cols = ["first_name", "last_name", "status", "owner", "phone", "email", "location", "watch_requested", "watch_name", "reference", "dial_color", "bezel", "bracelet", "case_size", "case_material", "watch_year", "condition", "budget", "deal_value", "set_includes", "source", "instagram", "tiktok", "linkedin", "previous_purchases", "notes", "pref_brands", "pref_models", "wrist_size", "new_or_vintage", "birthday", "anniversary", "last_emailed", "last_reply", "created_at"];
   const q = v => `"${String(v ?? "").replace(/"/g, '""')}"`;
   const csv = [cols.join(","), ...clients.map(c => cols.map(k => q(c[k])).join(","))].join("\n");
   const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv" })); a.download = `aa-clients-${today()}.csv`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
@@ -234,16 +235,17 @@ sb.auth.onAuthStateChange((ev) => { if (ev === "SIGNED_OUT") { $("#app").hidden 
 let sourcing = new Map(), photoUrls = new Map();
 const STEPS = [["found", "Watch located"], ["photos", "Photos & video sent to client"], ["price", "Price agreed with supplier"], ["paid", "Client payment cleared"], ["bought", "Purchased from supplier"], ["auth", "Authenticated"], ["shipped", "Shipped to client"], ["delivered", "Delivered"]];
 const refOf = t => (String(t || "").match(/\b(?:m)?\d{5,6}[A-Z]{0,6}(?:-\d{4})?\b/i) || [""])[0].toUpperCase();
-const SPECS = [["model_name", "Watch name", "Rolex Explorer II"], ["reference", "Reference number", "226570"], ["dial", "Dial color", "White (Polar)"], ["bezel", "Bezel", "Steel, 24-hour"], ["bracelet", "Bracelet", "Oyster"], ["case_size", "Case size", "42mm"], ["material", "Case material", "Oystersteel"], ["year", "Year / card date", "2026"], ["condition", "Condition", "Brand new, unworn"], ["set_included", "Box & papers", "Full set"]];
-const wName = (s, c) => (s && s.model_name) || c.watch_requested || "Watch not specified";
-const wRef = (s, c) => (s && s.reference) || refOf(c.watch_requested || c.pref_models);
+const SPECS = [["watch_name", "Watch name", "Rolex Explorer II"], ["reference", "Reference number", "226570"], ["dial_color", "Dial color", "White (Polar)"], ["bezel", "Bezel", "Steel, 24-hour"], ["bracelet", "Bracelet", "Oyster"], ["case_size", "Case size", "42mm"], ["case_material", "Case material", "Oystersteel"], ["watch_year", "Year / card date", "2026"], ["condition", "Condition", "Brand new, unworn"], ["set_includes", "Box & papers", "Full set"]];
+const wName = (s, c) => c.watch_name || c.watch_requested || "Watch not specified";
+const wRef = (s, c) => c.reference || refOf(c.watch_requested || c.pref_models);
+const specLine = c => [c.dial_color && c.dial_color + " dial", c.bezel && c.bezel + " bezel", c.bracelet, c.case_size].filter(Boolean).join(" · ");
 const safeUrl = u => /^https:\/\//i.test(String(u || "").trim()) ? String(u).trim() : "";
 function cardImg(s, c, ref) {
   const src = (s.photo_path && photoUrls.get(s.photo_path)) || safeUrl(s.image_url);
   if (src) return `<img src="${esc(src)}" alt="" referrerpolicy="no-referrer" onerror="this.remove()">`;
   return `<div class="ph"><b>${esc(ref || "No ref.")}</b><span>${esc((c.watch_requested || "").slice(0, 60))}</span><em>Add an image</em></div>`;
 }
-const imgSearch = (c, s) => "https://www.google.com/search?tbm=isch&q=" + encodeURIComponent([s && s.model_name || "Rolex", wRef(s, c), s && s.dial && s.dial + " dial"].filter(Boolean).join(" ").slice(0, 120));
+const imgSearch = (c, s) => "https://www.google.com/search?tbm=isch&q=" + encodeURIComponent([c.watch_name || "Rolex", wRef(s, c), c.dial_color && c.dial_color + " dial"].filter(Boolean).join(" ").slice(0, 120));
 async function loadSourcing() {
   const { data, error } = await sb.from("sourcing").select("*");
   if (error) return;
@@ -252,7 +254,7 @@ async function loadSourcing() {
   if (need.length) { const { data: urls } = await sb.storage.from("watch-photos").createSignedUrls(need, 3600); (urls || []).forEach(u => u.signedUrl && photoUrls.set(u.path, u.signedUrl)) }
   renderSource();
 }
-function sourceRows() { const o = $("#sOwn").value, q = $("#sq").value.toLowerCase().trim(); return clients.filter(c => c.status === "Sourcing" && (!o || c.owner === o) && (!q || [name(c), c.watch_requested, c.pref_models, ...(sourcing.get(c.id) ? SPECS.map(([k]) => sourcing.get(c.id)[k]) : [])].join(" ").toLowerCase().includes(q))) }
+function sourceRows() { const o = $("#sOwn").value, q = $("#sq").value.toLowerCase().trim(); return clients.filter(c => c.status === "Sourcing" && (!o || c.owner === o) && (!q || [name(c), c.watch_requested, c.pref_models, ...SPECS.map(([k]) => c[k])].join(" ").toLowerCase().includes(q))) }
 function renderSource() {
   if (!$("#sgrid")) return;
   const rows = sourceRows(); const tot = rows.reduce((a, c) => a + value(c).v, 0);
@@ -260,7 +262,7 @@ function renderSource() {
   $("#sgrid").innerHTML = rows.length ? rows.map(c => {
     const s = sourcing.get(c.id) || { steps: {} }, done = STEPS.filter(([k]) => s.steps[k]).length, ref = wRef(s, c), started = s.started_at ? Date.parse(s.started_at) : null, v = value(c);
     const img = cardImg(s, c, ref);
-    return `<div class="sc" data-sid="${c.id}"><div class="sc-img">${img}${ref ? `<span class="tag">${esc(ref)}</span>` : ""}</div><div class="sc-b"><div class="who">${esc(name(c))}</div><div class="what">${esc(wName(s, c))}</div>${[s.dial, s.bezel, s.bracelet, s.case_size].filter(Boolean).length ? `<div class="small muted">${esc([s.dial && s.dial + " dial", s.bezel && s.bezel + " bezel", s.bracelet, s.case_size].filter(Boolean).join(" · "))}</div>` : ""}<div class="m row" style="gap:6px">${v.v ? `<span class="chip s">${money(v.v)}${v.est ? " est" : ""}</span>` : ""}${c.set_includes ? `<span class="chip">${esc(c.set_includes)}</span>` : ""}<span class="chip">${esc(c.owner)}</span><span class="chip">${started ? "Sourcing " + ago(started).toLowerCase() : "Sourcing"}</span></div><div class="prog" title="${done} of ${STEPS.length} steps"><i style="width:${done / STEPS.length * 100}%"></i></div><div class="small muted">${done ? `Next: ${esc((STEPS.find(([k]) => !s.steps[k]) || ["", "All done"])[1])}` : "Next: Watch located"}</div></div></div>`;
+    return `<div class="sc" data-sid="${c.id}"><div class="sc-img">${img}${ref ? `<span class="tag">${esc(ref)}</span>` : ""}</div><div class="sc-b"><div class="who">${esc(name(c))}</div><div class="what">${esc(wName(s, c))}</div>${specLine(c) ? `<div class="small muted">${esc(specLine(c))}</div>` : ""}<div class="m row" style="gap:6px">${v.v ? `<span class="chip s">${money(v.v)}${v.est ? " est" : ""}</span>` : ""}${c.set_includes ? `<span class="chip">${esc(c.set_includes)}</span>` : ""}<span class="chip">${esc(c.owner)}</span><span class="chip">${started ? "Sourcing " + ago(started).toLowerCase() : "Sourcing"}</span></div><div class="prog" title="${done} of ${STEPS.length} steps"><i style="width:${done / STEPS.length * 100}%"></i></div><div class="small muted">${done ? `Next: ${esc((STEPS.find(([k]) => !s.steps[k]) || ["", "All done"])[1])}` : "Next: Watch located"}</div></div></div>`;
   }).join("") : '<div class="empty">Nobody is in Sourcing right now. Move a client to Sourcing and they appear here.</div>';
 }
 function openSource(c) {
@@ -271,8 +273,8 @@ function openSource(c) {
   <div class="shero">${img}</div>
   <div class="row" style="margin-top:10px"><a class="btn ghost" href="${esc(imgSearch(c, s))}" target="_blank" rel="noopener" style="display:inline-flex;align-items:center;text-decoration:none">Find image</a><label class="btn ghost" style="display:inline-flex;align-items:center;margin:0;color:var(--ink)">${s.photo_path ? "Replace photo" : "Upload photo of the actual watch"}<input type="file" accept="image/*" id="srcPhoto" hidden></label><span class="small muted" id="photoMsg"></span></div>
   <label for="sImg">Reference image link (paste an image address)</label><div class="row"><input id="sImg" type="url" inputmode="url" placeholder="https://…" value="${esc(s.image_url || "")}" style="flex:1"><button class="btn ghost" id="sImgGo" type="button">Show</button></div>
-  <div class="sec"><h3>Watch details</h3><p class="small muted" style="margin:0 0 4px">What the client asked for: ${esc(c.watch_requested || "not specified")}</p><div class="grid2">${SPECS.map(([k, l, ph]) => `<div><label for="sp_${k}">${l}</label><input id="sp_${k}" data-spec="${k}" placeholder="${esc(ph)}" value="${esc(s[k] || "")}"></div>`).join("")}</div></div>
-  <div class="sec"><h3>What they want</h3><div class="kv"><div><b class="s">${v.v ? money(v.v) : "—"}</b><span>${v.est ? "budget" : "deal value"}</span></div><div><b>${esc(c.set_includes || "—")}</b><span>set</span></div><div><b>${esc(c.dial_color || "—")}</b><span>dial</span></div><div><b>${esc(c.new_or_vintage || "—")}</b><span>new or vintage</span></div></div>${c.notes ? `<p class="small" style="margin:10px 0 0">${esc(c.notes)}</p>` : ""}</div>
+  <div class="sec"><h3>Watch details</h3><p class="small muted" style="margin:0 0 4px">What the client asked for: ${esc(c.watch_requested || "not specified")}</p><div class="grid2">${SPECS.map(([k, l, ph]) => `<div><label for="sp_${k}">${l}</label><input id="sp_${k}" data-spec="${k}" placeholder="${esc(ph)}" value="${esc(c[k] || "")}"></div>`).join("")}</div></div>
+  <div class="sec"><h3>What they want</h3><div class="kv"><div><b class="s">${v.v ? money(v.v) : "—"}</b><span>${v.est ? "budget" : "deal value"}</span></div><div><b>${esc(c.new_or_vintage || "—")}</b><span>new or vintage</span></div></div>${c.notes ? `<p class="small" style="margin:10px 0 0">${esc(c.notes)}</p>` : ""}</div>
   <div class="sec"><h3>Progress</h3><div class="steps">${STEPS.map(([k, l]) => `<label><input type="checkbox" data-step="${k}" ${draftS.steps[k] ? "checked" : ""}>${esc(l)}<span class="when">${draftS.steps[k] ? esc(String(draftS.steps[k]).slice(0, 10)) : ""}</span></label>`).join("")}</div></div>
   <div class="sec"><h3>Deal</h3><div class="grid2"><div><label for="sSup">Supplier / dealer</label><input id="sSup" value="${esc(draftS.supplier)}"></div><div><label for="sBuy">Our buy price ($)</label><input id="sBuy" type="number" inputmode="decimal" class="s" value="${esc(draftS.buy_price)}"></div></div>
   <p class="small" id="margin" style="margin:8px 0 0"></p><label for="sNotes">Sourcing notes</label><textarea id="sNotes">${esc(draftS.notes)}</textarea></div>
@@ -289,9 +291,12 @@ function openSource(c) {
   $("#markBought").onclick = async () => { await saveSrc(); await moveStage(c.id, "Bought"); $("#sheet").classList.remove("on"); loadAll() };
   async function saveSrc() {
     const steps = Object.fromEntries(Object.entries(draftS.steps).filter(([, v]) => v));
-    const row = { client_id: c.id, steps, supplier: $("#sSup").value.trim(), buy_price: $("#sBuy").value === "" ? null : num($("#sBuy").value), notes: $("#sNotes").value, image_url: safeUrl($("#sImg").value) || null, ...Object.fromEntries($$("[data-spec]").map(i => [i.dataset.spec, i.value.trim()])) };
-    const { error } = await sb.from("sourcing").upsert(row);
-    $("#srcMsg").textContent = error ? "Couldn't save: " + error.message : "Saved."; if (!error) { toast("Saved"); loadSourcing() }
+    const row = { client_id: c.id, steps, supplier: $("#sSup").value.trim(), buy_price: $("#sBuy").value === "" ? null : num($("#sBuy").value), notes: $("#sNotes").value, image_url: safeUrl($("#sImg").value) || null };
+    const specs = Object.fromEntries($$("[data-spec]").map(i => [i.dataset.spec, i.value.trim()]));
+    const r1 = await sb.from("clients").update(specs).eq("id", c.id);
+    const { error } = r1.error ? r1 : await sb.from("sourcing").upsert(row);
+    if (!r1.error) Object.assign(c, specs);
+    $("#srcMsg").textContent = error ? "Couldn't save: " + error.message : "Saved."; if (!error) { toast("Saved everywhere"); loadAll() }
   }
   $("#saveSrc").onclick = saveSrc;
   $("#sImgGo").onclick = async () => { const u = safeUrl($("#sImg").value); if ($("#sImg").value && !u) { $("#srcMsg").textContent = "Use a link that starts with https://"; return } const { error } = await sb.from("sourcing").upsert({ client_id: c.id, image_url: u || null }); if (error) { $("#srcMsg").textContent = "Couldn't save: " + error.message; return } s.image_url = u; await loadSourcing(); openSource(clients.find(x => x.id === c.id)) };

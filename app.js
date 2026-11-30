@@ -234,13 +234,16 @@ sb.auth.onAuthStateChange((ev) => { if (ev === "SIGNED_OUT") { $("#app").hidden 
 let sourcing = new Map(), photoUrls = new Map();
 const STEPS = [["found", "Watch located"], ["photos", "Photos & video sent to client"], ["price", "Price agreed with supplier"], ["paid", "Client payment cleared"], ["bought", "Purchased from supplier"], ["auth", "Authenticated"], ["shipped", "Shipped to client"], ["delivered", "Delivered"]];
 const refOf = t => (String(t || "").match(/\b(?:m)?\d{5,6}[A-Z]{0,6}(?:-\d{4})?\b/i) || [""])[0].toUpperCase();
+const SPECS = [["model_name", "Watch name", "Rolex Explorer II"], ["reference", "Reference number", "226570"], ["dial", "Dial color", "White (Polar)"], ["bezel", "Bezel", "Steel, 24-hour"], ["bracelet", "Bracelet", "Oyster"], ["case_size", "Case size", "42mm"], ["material", "Case material", "Oystersteel"], ["year", "Year / card date", "2026"], ["condition", "Condition", "Brand new, unworn"], ["set_included", "Box & papers", "Full set"]];
+const wName = (s, c) => (s && s.model_name) || c.watch_requested || "Watch not specified";
+const wRef = (s, c) => (s && s.reference) || refOf(c.watch_requested || c.pref_models);
 const safeUrl = u => /^https:\/\//i.test(String(u || "").trim()) ? String(u).trim() : "";
 function cardImg(s, c, ref) {
   const src = (s.photo_path && photoUrls.get(s.photo_path)) || safeUrl(s.image_url);
   if (src) return `<img src="${esc(src)}" alt="" referrerpolicy="no-referrer" onerror="this.remove()">`;
   return `<div class="ph"><b>${esc(ref || "No ref.")}</b><span>${esc((c.watch_requested || "").slice(0, 60))}</span><em>Add an image</em></div>`;
 }
-const imgSearch = c => "https://www.google.com/search?tbm=isch&q=" + encodeURIComponent(("Rolex " + (refOf(c.watch_requested) || "") + " " + (c.watch_requested || "")).trim().slice(0, 120));
+const imgSearch = (c, s) => "https://www.google.com/search?tbm=isch&q=" + encodeURIComponent([s && s.model_name || "Rolex", wRef(s, c), s && s.dial && s.dial + " dial"].filter(Boolean).join(" ").slice(0, 120));
 async function loadSourcing() {
   const { data, error } = await sb.from("sourcing").select("*");
   if (error) return;
@@ -249,25 +252,26 @@ async function loadSourcing() {
   if (need.length) { const { data: urls } = await sb.storage.from("watch-photos").createSignedUrls(need, 3600); (urls || []).forEach(u => u.signedUrl && photoUrls.set(u.path, u.signedUrl)) }
   renderSource();
 }
-function sourceRows() { const o = $("#sOwn").value, q = $("#sq").value.toLowerCase().trim(); return clients.filter(c => c.status === "Sourcing" && (!o || c.owner === o) && (!q || [name(c), c.watch_requested, c.pref_models].join(" ").toLowerCase().includes(q))) }
+function sourceRows() { const o = $("#sOwn").value, q = $("#sq").value.toLowerCase().trim(); return clients.filter(c => c.status === "Sourcing" && (!o || c.owner === o) && (!q || [name(c), c.watch_requested, c.pref_models, ...(sourcing.get(c.id) ? SPECS.map(([k]) => sourcing.get(c.id)[k]) : [])].join(" ").toLowerCase().includes(q))) }
 function renderSource() {
   if (!$("#sgrid")) return;
   const rows = sourceRows(); const tot = rows.reduce((a, c) => a + value(c).v, 0);
   $("#sTot").innerHTML = rows.length ? `${rows.length} to source · <b class="s">${money(tot)}</b>` : "";
   $("#sgrid").innerHTML = rows.length ? rows.map(c => {
-    const s = sourcing.get(c.id) || { steps: {} }, done = STEPS.filter(([k]) => s.steps[k]).length, ref = refOf(c.watch_requested || c.pref_models), started = s.started_at ? Date.parse(s.started_at) : null, v = value(c);
+    const s = sourcing.get(c.id) || { steps: {} }, done = STEPS.filter(([k]) => s.steps[k]).length, ref = wRef(s, c), started = s.started_at ? Date.parse(s.started_at) : null, v = value(c);
     const img = cardImg(s, c, ref);
-    return `<div class="sc" data-sid="${c.id}"><div class="sc-img">${img}${ref ? `<span class="tag">${esc(ref)}</span>` : ""}</div><div class="sc-b"><div class="who">${esc(name(c))}</div><div class="what">${esc(c.watch_requested || "Watch not specified")}</div><div class="m row" style="gap:6px">${v.v ? `<span class="chip s">${money(v.v)}${v.est ? " est" : ""}</span>` : ""}${c.set_includes ? `<span class="chip">${esc(c.set_includes)}</span>` : ""}<span class="chip">${esc(c.owner)}</span><span class="chip">${started ? "Sourcing " + ago(started).toLowerCase() : "Sourcing"}</span></div><div class="prog" title="${done} of ${STEPS.length} steps"><i style="width:${done / STEPS.length * 100}%"></i></div><div class="small muted">${done ? `Next: ${esc((STEPS.find(([k]) => !s.steps[k]) || ["", "All done"])[1])}` : "Next: Watch located"}</div></div></div>`;
+    return `<div class="sc" data-sid="${c.id}"><div class="sc-img">${img}${ref ? `<span class="tag">${esc(ref)}</span>` : ""}</div><div class="sc-b"><div class="who">${esc(name(c))}</div><div class="what">${esc(wName(s, c))}</div>${[s.dial, s.bezel, s.bracelet, s.case_size].filter(Boolean).length ? `<div class="small muted">${esc([s.dial && s.dial + " dial", s.bezel && s.bezel + " bezel", s.bracelet, s.case_size].filter(Boolean).join(" · "))}</div>` : ""}<div class="m row" style="gap:6px">${v.v ? `<span class="chip s">${money(v.v)}${v.est ? " est" : ""}</span>` : ""}${c.set_includes ? `<span class="chip">${esc(c.set_includes)}</span>` : ""}<span class="chip">${esc(c.owner)}</span><span class="chip">${started ? "Sourcing " + ago(started).toLowerCase() : "Sourcing"}</span></div><div class="prog" title="${done} of ${STEPS.length} steps"><i style="width:${done / STEPS.length * 100}%"></i></div><div class="small muted">${done ? `Next: ${esc((STEPS.find(([k]) => !s.steps[k]) || ["", "All done"])[1])}` : "Next: Watch located"}</div></div></div>`;
   }).join("") : '<div class="empty">Nobody is in Sourcing right now. Move a client to Sourcing and they appear here.</div>';
 }
 function openSource(c) {
   const s = sourcing.get(c.id) || { client_id: c.id, steps: {} }, draftS = { steps: { ...s.steps }, supplier: s.supplier || "", buy_price: s.buy_price ?? "", notes: s.notes || "" }, v = value(c);
-  const img = `<div class="sc-img">${cardImg(s, c, refOf(c.watch_requested || c.pref_models))}</div>`;
+  const img = `<div class="sc-img">${cardImg(s, c, wRef(s, c))}</div>`;
   $("#sheetBd").innerHTML = `<div class="row"><button class="btn ghost" id="closeS2">Close</button><span style="flex:1"></span><button class="btn" id="saveSrc">Save</button></div>
-  <h1 style="margin:14px 0 2px">${esc(c.watch_requested || "Watch not specified")}</h1><p class="muted" style="margin:0">For ${esc(name(c))}${refOf(c.watch_requested) ? " · ref. " + esc(refOf(c.watch_requested)) : ""}</p>
+  <h1 style="margin:14px 0 2px">${esc(wName(s, c))}</h1><p class="muted" style="margin:0">For ${esc(name(c))}${wRef(s, c) ? " · ref. " + esc(wRef(s, c)) : ""}</p>
   <div class="shero">${img}</div>
-  <div class="row" style="margin-top:10px"><a class="btn ghost" href="${esc(imgSearch(c))}" target="_blank" rel="noopener" style="display:inline-flex;align-items:center;text-decoration:none">Find image</a><label class="btn ghost" style="display:inline-flex;align-items:center;margin:0;color:var(--ink)">${s.photo_path ? "Replace photo" : "Upload photo of the actual watch"}<input type="file" accept="image/*" id="srcPhoto" hidden></label><span class="small muted" id="photoMsg"></span></div>
+  <div class="row" style="margin-top:10px"><a class="btn ghost" href="${esc(imgSearch(c, s))}" target="_blank" rel="noopener" style="display:inline-flex;align-items:center;text-decoration:none">Find image</a><label class="btn ghost" style="display:inline-flex;align-items:center;margin:0;color:var(--ink)">${s.photo_path ? "Replace photo" : "Upload photo of the actual watch"}<input type="file" accept="image/*" id="srcPhoto" hidden></label><span class="small muted" id="photoMsg"></span></div>
   <label for="sImg">Reference image link (paste an image address)</label><div class="row"><input id="sImg" type="url" inputmode="url" placeholder="https://…" value="${esc(s.image_url || "")}" style="flex:1"><button class="btn ghost" id="sImgGo" type="button">Show</button></div>
+  <div class="sec"><h3>Watch details</h3><p class="small muted" style="margin:0 0 4px">What the client asked for: ${esc(c.watch_requested || "not specified")}</p><div class="grid2">${SPECS.map(([k, l, ph]) => `<div><label for="sp_${k}">${l}</label><input id="sp_${k}" data-spec="${k}" placeholder="${esc(ph)}" value="${esc(s[k] || "")}"></div>`).join("")}</div></div>
   <div class="sec"><h3>What they want</h3><div class="kv"><div><b class="s">${v.v ? money(v.v) : "—"}</b><span>${v.est ? "budget" : "deal value"}</span></div><div><b>${esc(c.set_includes || "—")}</b><span>set</span></div><div><b>${esc(c.dial_color || "—")}</b><span>dial</span></div><div><b>${esc(c.new_or_vintage || "—")}</b><span>new or vintage</span></div></div>${c.notes ? `<p class="small" style="margin:10px 0 0">${esc(c.notes)}</p>` : ""}</div>
   <div class="sec"><h3>Progress</h3><div class="steps">${STEPS.map(([k, l]) => `<label><input type="checkbox" data-step="${k}" ${draftS.steps[k] ? "checked" : ""}>${esc(l)}<span class="when">${draftS.steps[k] ? esc(String(draftS.steps[k]).slice(0, 10)) : ""}</span></label>`).join("")}</div></div>
   <div class="sec"><h3>Deal</h3><div class="grid2"><div><label for="sSup">Supplier / dealer</label><input id="sSup" value="${esc(draftS.supplier)}"></div><div><label for="sBuy">Our buy price ($)</label><input id="sBuy" type="number" inputmode="decimal" class="s" value="${esc(draftS.buy_price)}"></div></div>
@@ -285,7 +289,7 @@ function openSource(c) {
   $("#markBought").onclick = async () => { await saveSrc(); await moveStage(c.id, "Bought"); $("#sheet").classList.remove("on"); loadAll() };
   async function saveSrc() {
     const steps = Object.fromEntries(Object.entries(draftS.steps).filter(([, v]) => v));
-    const row = { client_id: c.id, steps, supplier: $("#sSup").value.trim(), buy_price: $("#sBuy").value === "" ? null : num($("#sBuy").value), notes: $("#sNotes").value, image_url: safeUrl($("#sImg").value) || null };
+    const row = { client_id: c.id, steps, supplier: $("#sSup").value.trim(), buy_price: $("#sBuy").value === "" ? null : num($("#sBuy").value), notes: $("#sNotes").value, image_url: safeUrl($("#sImg").value) || null, ...Object.fromEntries($$("[data-spec]").map(i => [i.dataset.spec, i.value.trim()])) };
     const { error } = await sb.from("sourcing").upsert(row);
     $("#srcMsg").textContent = error ? "Couldn't save: " + error.message : "Saved."; if (!error) { toast("Saved"); loadSourcing() }
   }

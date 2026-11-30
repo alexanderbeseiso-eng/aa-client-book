@@ -163,7 +163,7 @@ function refreshOpen() { const c = clients.find(x => x.id === openId); if (c && 
 function closeSheet() { if (dirty && !$("#sheet").dataset.warned) { $("#sheet").dataset.warned = 1; $("#saveMsg").textContent = "You have unsaved changes. Tap Close again to discard them."; return } delete $("#sheet").dataset.warned; $("#sheet").classList.remove("on"); openId = null; dirty = false }
 async function saveClient() {
   const b = $("#saveS"); b.disabled = true; $("#saveMsg").textContent = "Saving…";
-  const patch = {}; GROUPS.forEach(([, fs]) => fs.forEach(f => { let v = draft[f.k]; if (f.type === "date" || f.k === "deal_value") v = v === "" || v == null ? null : v; patch[f.k] = v ?? "" }));
+  const patch = {}; GROUPS.forEach(([, fs]) => fs.forEach(f => { let v = draft[f.k]; if (f.type === "date") { patch[f.k] = v ? v : null; return } if (f.k === "deal_value") { const n = parseFloat(String(v ?? "").replace(/[^0-9.\-]/g, "")); patch[f.k] = isFinite(n) ? n : null; return } patch[f.k] = v ?? "" }));
   const before = clients.find(x => x.id === openId);
   const { error } = await sb.from("clients").update(patch).eq("id", openId);
   b.disabled = false;

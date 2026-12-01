@@ -316,3 +316,13 @@ $("#sgrid").addEventListener("click", e => { const c = e.target.closest("[data-s
 ["#sq", "#sOwn"].forEach(s => $(s).addEventListener("input", renderSource));
 
 startAuth();
+
+// Lock the page behind the edit sheet (iOS ignores overflow:hidden on body)
+(() => {
+  const sh = document.getElementById("sheet"); if (!sh) return; let y = 0, locked = false;
+  new MutationObserver(() => {
+    const on = sh.classList.contains("on"), b = document.body;
+    if (on && !locked) { y = window.scrollY; Object.assign(b.style, { position: "fixed", top: -y + "px", left: "0", right: "0", width: "100%" }); locked = true }
+    else if (!on && locked) { Object.assign(b.style, { position: "", top: "", left: "", right: "", width: "" }); window.scrollTo(0, y); locked = false }
+  }).observe(sh, { attributes: true, attributeFilter: ["class"] });
+})();

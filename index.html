@@ -15,7 +15,7 @@
 <link rel="icon" href="icons/icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=11">
+<link rel="stylesheet" href="styles.css?v=12">
 </head>
 <body>
 <div id="login" class="login" hidden>
@@ -100,6 +100,19 @@
       </form>
     </div>
   </div>
+  <div class="prof">
+  <h2 class="ptitle">Your numbers</h2>
+  <div class="stats" id="stats"></div>
+  <div class="panel"><h3>Most requested watches</h3><p class="small muted" style="margin:2px 0 8px">From every request in your client book</p><div id="bars"></div></div>
+  <h2 style="margin:24px 0 10px">Reviews</h2>
+  <div class="src">
+    <div class="panel"><h3>Grailzee</h3><div class="kv" style="margin-top:10px"><div><b>121</b><span>watches sold</span></div><div><b>99.2%</b><span>positive feedback</span></div><div><b>117</b><span>positive reviews</span></div><div><b>2023</b><span>selling since</span></div></div><p class="small muted">As shown on aatimetrading.com, Nov 2026.</p></div>
+    <div class="panel"><h3>Trustpilot</h3><p style="margin:8px 0 2px"><span class="stars">★★★★★</span> Hunter, Nov 16, 2026</p><p style="margin:0">Called it an easy process and wears his Wimbledon every day.</p><p class="small muted">1 review · TrustScore 3.7 (it rises as more reviews come in)</p><div class="row"><button class="btn ghost" data-copy="https://www.trustpilot.com/evaluate/aatimetrading.com">Copy review link</button><a class="small" href="https://www.trustpilot.com/review/aatimetrading.com">Open page</a></div></div>
+    <div class="panel"><h3>Google</h3><p style="margin:8px 0">No Google reviews yet. Your Business Profile is still being set up.</p><p class="small muted">Once it's verified, add its review link here and send it to buyers after delivery.</p></div>
+  </div>
+  <h3 style="margin:22px 0 8px">What Grailzee buyers said</h3>
+  <div class="rev" id="rev"></div>
+  </div>
 </section>
 
 <section class="view" id="v-pipeline">
@@ -125,39 +138,18 @@
 </section>
 
 <section class="view" id="v-clients">
-  <div class="toolbar">
-    <h1 style="flex:1 1 100%">Clients</h1>
-    <input id="q" type="search" placeholder="Search name, watch, email, notes">
-    <select id="stF" aria-label="Stage"></select>
-    <button class="btn" id="addBtn">+ Add</button><button class="btn ghost" id="exportBtn">Export CSV</button>
-  </div>
-  <div class="panel" style="padding:4px 10px"><table class="stack" id="tbl"><thead><tr><th>Name</th><th>Stage</th><th>Watch</th><th class="num">Value</th><th>Last touch</th><th>Email list</th></tr></thead><tbody></tbody></table></div>
+  <div class="ltitle"><h1>Clients</h1><button class="ic" id="exportBtn">Export</button><button class="ic icon add" id="addBtn" aria-label="Add client"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button></div>
+  <input id="q" type="search" placeholder="Search name, watch, email, notes">
+  <div class="segc" id="mailF" role="tablist"><button data-m="" class="on">All</button><button data-m="sub">Email list</button><button data-m="not">Not subscribed</button></div>
+  <div class="frow"><select id="stF" aria-label="Stage"></select><button class="ic" id="syncShop">Sync Shopify</button></div>
+  <p class="small muted" id="syncMsg"></p>
+  <div class="ilist" id="clist"></div>
+  <div id="shopExtra"></div>
 </section>
 
-<section class="view" id="v-email">
-  <div class="toolbar"><h1 style="flex:1 1 100%">Email list</h1><input id="eq" type="search" placeholder="Search subscribers"><button class="btn ghost" id="syncShop">Sync Shopify</button><span class="small muted" id="syncMsg"></span></div>
-  <div class="kv" id="ekv"></div>
-  <div class="panel" style="padding:4px 10px;margin-top:12px"><table class="stack" id="etbl"><thead><tr><th>Name</th><th>Email</th><th>Status</th><th class="num">Orders</th><th class="num">Spent</th><th>In client book</th></tr></thead><tbody></tbody></table></div>
-</section>
 
-<section class="view" id="v-profile">
-  <div class="bcard" style="text-align:left;padding:22px">
-    <div class="who" style="margin:0">
-      <div class="head" id="head2"><span>AB</span></div>
-      <div><h2>Alexander Beseiso</h2><p>Co-Founder, A&amp;A Time Trading · Private timepiece concierge · Southern California</p></div>
-    </div>
-  </div>
-  <div class="stats" id="stats"></div>
-  <div class="panel"><h3>Most requested watches</h3><p class="small muted" style="margin:2px 0 8px">From every request in your client book</p><div id="bars"></div></div>
-  <h2 style="margin:24px 0 10px">Reviews</h2>
-  <div class="src">
-    <div class="panel"><h3>Grailzee</h3><div class="kv" style="margin-top:10px"><div><b>121</b><span>watches sold</span></div><div><b>99.2%</b><span>positive feedback</span></div><div><b>117</b><span>positive reviews</span></div><div><b>2023</b><span>selling since</span></div></div><p class="small muted">As shown on aatimetrading.com, Nov 2026.</p></div>
-    <div class="panel"><h3>Trustpilot</h3><p style="margin:8px 0 2px"><span class="stars">★★★★★</span> Hunter, Nov 16, 2026</p><p style="margin:0">Called it an easy process and wears his Wimbledon every day.</p><p class="small muted">1 review · TrustScore 3.7 (it rises as more reviews come in)</p><div class="row"><button class="btn ghost" data-copy="https://www.trustpilot.com/evaluate/aatimetrading.com">Copy review link</button><a class="small" href="https://www.trustpilot.com/review/aatimetrading.com">Open page</a></div></div>
-    <div class="panel"><h3>Google</h3><p style="margin:8px 0">No Google reviews yet. Your Business Profile is still being set up.</p><p class="small muted">Once it's verified, add its review link here and send it to buyers after delivery.</p></div>
-  </div>
-  <h3 style="margin:22px 0 8px">What Grailzee buyers said</h3>
-  <div class="rev" id="rev"></div>
-</section>
+
+
 </main>
 
 <nav class="tabs" id="tabs">
@@ -165,8 +157,6 @@
   <a href="#pipeline" data-v="pipeline"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="4" width="5" height="16" rx="1"/><rect x="10" y="4" width="5" height="11" rx="1"/><rect x="17" y="4" width="4" height="7" rx="1"/></svg>Pipeline</a>
   <a href="#source" data-v="source"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5M11 7.5V11l2.2 1.6"/></svg>Source</a>
   <a href="#clients" data-v="clients"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5M16 4.5a3.5 3.5 0 0 1 0 7M18 14.8c1.9.7 3.1 2.4 3.5 5.2"/></svg>Clients</a>
-  <a href="#email" data-v="email"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3.5 6 8.5 7 8.5-7"/></svg>Email list</a>
-  <a href="#profile" data-v="profile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 3l2.6 5.4 5.9.8-4.3 4.1 1 5.8L12 16.4 6.8 19.1l1-5.8L3.5 9.2l5.9-.8z"/></svg>Profile</a>
 </nav>
 
 </div>
@@ -176,6 +166,6 @@
 <script src="vendor/qrcode.min.js"></script>
 <script src="vendor/supabase.js"></script>
 <script src="config.js"></script>
-<script type="module" src="app.js?v=11"></script>
+<script type="module" src="app.js?v=12"></script>
 </body>
 </html>

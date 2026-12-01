@@ -21,7 +21,7 @@ const mq = matchMedia("(prefers-color-scheme: dark)");
 function hdrLogo() { $("#hlogo").src = mq.matches ? "img/logo-cream.png" : "img/logo-green.png" }
 hdrLogo(); mq.addEventListener("change", hdrLogo);
 $("#clogo").src = "img/logo-cream.png"; $("#photo1").src = "img/me.jpg";
-{ const h = $("#head2"); h.style.backgroundImage = 'url("img/me.jpg")'; h.style.backgroundPosition = "50% 20%"; h.querySelector("span").style.display = "none" }
+{ const h = $("#head2"); if (h) { h.style.backgroundImage = 'url("img/me.jpg")'; h.style.backgroundPosition = "50% 20%"; h.querySelector("span").style.display = "none" } }
 
 /* ---------- card ---------- */
 const VCARD = ["BEGIN:VCARD", "VERSION:3.0", "N:Beseiso;Alexander;;;", "FN:Alexander Beseiso", "ORG:A&A Time Trading", "TITLE:Co-Founder", "TEL;TYPE=CELL:+18018211225", "EMAIL;TYPE=WORK:alexander@aatimetrading.com", "item1.URL:https://aatimetrading.com", "item1.X-ABLabel:Website", "item2.URL:https://www.instagram.com/xander.beseiso", "item2.X-ABLabel:Instagram", "item3.URL:https://www.tiktok.com/@xander.beseiso", "item3.X-ABLabel:TikTok", "END:VCARD"].join("\r\n");
@@ -94,7 +94,7 @@ addEventListener("online", loadAll);
 document.addEventListener("visibilitychange", () => { if (!document.hidden && me) loadAll() });
 
 /* ---------- render ---------- */
-function renderAll() { renderBoard(); renderList(); if (typeof renderSource === "function") renderSource(); renderEmail(); renderProfile(); $("#fcount").textContent = clients.filter(needsFollow).length }
+function renderAll() { renderBoard(); renderList(); if (typeof renderSource === "function") renderSource(); renderShopExtra(); renderProfile(); $("#fcount").textContent = clients.filter(needsFollow).length }
 function filtered() { const o = $("#ownF").value; return clients.filter(c => (!o || c.owner === o) && (!onlyFollow || needsFollow(c))) }
 function card(c) { const v = value(c), f = needsFollow(c); return `<div class="cc" draggable="true" data-id="${c.id}"><div class="n">${esc(name(c))}</div><div class="w">${esc(c.watch_name ? [c.watch_name, c.reference].filter(Boolean).join(" · ") : (c.watch_requested || "No watch named"))}</div><div class="m"><button class="chip st" data-move="${c.id}">${esc(c.status)} ▾</button>${v.v ? `<span class="chip s">${money(v.v)}${v.est ? " est" : ""}</span>` : ""}${f ? '<span class="chip f">Follow up</span>' : ""}<span class="chip">${esc(c.owner)}</span>${mailChip(c)}</div></div>` }
 function renderBoard() {
@@ -103,20 +103,24 @@ function renderBoard() {
   $("#pipeTot").innerHTML = clients.length ? `Open pipeline <b class="s">${money(tot)}</b> (deal value, or budget when there's no deal value)` : "";
 }
 function renderList() {
-  const q = $("#q").value.toLowerCase().trim(), s = $("#stF").value;
-  const list = filtered().filter(c => (!s || c.status === s) && (!q || Object.values(c).join(" ").toLowerCase().includes(q))).sort((a, b) => (lastTouch(b) || 0) - (lastTouch(a) || 0));
-  $("#tbl tbody").innerHTML = list.length ? list.map(c => { const v = value(c); return `<tr class="click" data-id="${c.id}"><td><b>${esc(name(c))}</b>${needsFollow(c) ? ' <span class="chip f">Follow up</span>' : ""}</td><td>${esc(c.status)}</td><td>${esc(c.watch_name ? [c.watch_name, c.reference, c.dial_color].filter(Boolean).join(" · ") : (c.watch_requested || "—"))}</td><td class="num s">${v.v ? money(v.v) + (v.est ? " est" : "") : "—"}</td><td>${ago(lastTouch(c))}</td><td>${mailChip(c) || '<span class="muted">—</span>'}</td></tr>` }).join("") : `<tr><td colspan="6" class="empty">${clients.length ? "No clients match." : "No clients yet."}</td></tr>`;
+  const q = $("#q").value.toLowerCase().trim(), s = $("#stF").value, m = mailMode;
+  const sub = c => { const x = shopFor(c); return !!(x && x.marketing_state === "SUBSCRIBED") };
+  const list = filtered().filter(c => (!s || c.status === s) && (!m || (m === "sub" ? sub(c) : !sub(c))) && (!q || Object.values(c).join(" ").toLowerCase().includes(q))).sort((a, b) => (lastTouch(b) || 0) - (lastTouch(a) || 0));
+  $("#clist").innerHTML = list.length ? list.map(c => { const w = c.watch_name ? [c.watch_name, c.reference].filter(Boolean).join(" · ") : (c.watch_requested || ""); return `<button class="irow" data-id="${c.id}"><span class="av ${avClass(c)}">${esc(initials(c))}</span><span class="it"><span class="in"><b>${esc(name(c))}</b>${needsFollow(c) ? '<span class="chip f">Follow up</span>' : ""}${sub(c) ? '<span class="dot" title="On email list"></span>' : ""}</span><span class="is">${esc([c.status, w].filter(Boolean).join(" · "))}</span></span><span class="ia">${esc(ago(lastTouch(c)).replace(" ago", "").replace("No contact logged", "—"))}<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg></span></button>` }).join("") : `<div class="empty">${m === "sub" && !shopList.length ? "No Shopify data yet. Tap Sync Shopify." : "No clients match."}</div>`;
 }
-function renderEmail() {
-  const k = $("#ekv"), tb = $("#etbl tbody");
-  if (!shopList.length) { k.innerHTML = ""; tb.innerHTML = '<tr><td colspan="6" class="empty">No Shopify data yet. Tap Sync Shopify.</td></tr>'; return }
-  const subs = shopList.filter(s => s.marketing_state === "SUBSCRIBED"), emails = new Set(clients.map(c => String(c.email).toLowerCase()).filter(Boolean));
-  const notOn = clients.filter(c => c.email && !(shopFor(c) && shopFor(c).marketing_state === "SUBSCRIBED")).length;
-  const last = shopList.reduce((a, s) => s.synced_at > a ? s.synced_at : a, "");
-  k.innerHTML = `<div><b>${subs.length}</b><span>subscribed in Shopify</span></div><div><b>${shopList.length}</b><span>Shopify customers</span></div><div><b>${notOn}</b><span>clients with an email who aren't subscribed</span></div><div><b>${last ? ago(Date.parse(last)) : "—"}</b><span>last synced</span></div>`;
-  const q = $("#eq").value.toLowerCase().trim(); const list = shopList.filter(s => !q || (s.name + " " + s.email + " " + (s.tags || []).join(" ")).toLowerCase().includes(q)).sort((a, b) => (b.marketing_state === "SUBSCRIBED") - (a.marketing_state === "SUBSCRIBED"));
-  tb.innerHTML = list.map(s => `<tr><td>${esc(s.name)}</td><td class="s">${esc(s.email)}</td><td>${s.marketing_state === "SUBSCRIBED" ? '<span class="chip mail">Subscribed</span>' : esc((s.marketing_state || "—").replace(/_/g, " ").toLowerCase())}</td><td class="num">${s.orders}</td><td class="num s">${money(+s.spent)}</td><td>${emails.has(String(s.email).toLowerCase()) ? "Yes" : '<span class="muted">No</span>'}</td></tr>`).join("") || '<tr><td colspan="6" class="empty">No customers match.</td></tr>';
+let mailMode = "";
+const initials = c => (((c.first_name || "")[0] || "") + ((c.last_name || "")[0] || "")).toUpperCase() || (name(c)[0] || "?").toUpperCase();
+const avClass = c => "a" + ([...String(c.id || name(c))].reduce((a, ch) => a + ch.charCodeAt(0), 0) % 6);
+function renderShopExtra() {
+  const box = $("#shopExtra"); if (!box) return;
+  const last = shopList.reduce((a, s) => s.synced_at > a ? s.synced_at : a, ""), subs = shopList.filter(s => s.marketing_state === "SUBSCRIBED");
+  $("#syncMsg").textContent = shopList.length ? `${subs.length} subscribed in Shopify · synced ${last ? ago(Date.parse(last)).toLowerCase() : "—"}` : "Shopify not synced yet.";
+  if (mailMode !== "sub" || !shopList.length) { box.innerHTML = ""; return }
+  const emails = new Set(clients.map(c => String(c.email || "").toLowerCase().trim()).filter(Boolean)), q = $("#q").value.toLowerCase().trim();
+  const extra = subs.filter(s => !emails.has(String(s.email || "").toLowerCase().trim()) && (!q || (s.name + " " + s.email).toLowerCase().includes(q)));
+  box.innerHTML = extra.length ? `<h3 class="ghead">On your Shopify list, not in your client book · ${extra.length}</h3><div class="ilist">${extra.map(s => `<div class="irow"><span class="av a5">${esc(((s.name || s.email || "?").split(" ").map(x => x[0]).join("").slice(0, 2)).toUpperCase())}</span><span class="it"><span class="in"><b>${esc(s.name || s.email)}</b></span><span class="is s">${esc(s.email)}${s.orders ? " · " + s.orders + " orders · " + money(+s.spent) : ""}</span></span></div>`).join("")}</div>` : "";
 }
+
 const MODELS = [["Submariner", /submariner|\bsub\b|12406|12661|11661|1661|bluesy|starbucks/], ["Datejust", /datejust|date just|wimbledon|12633|12630|116334|16334/], ["Oyster Perpetual", /oyster perpetual|\bop\b|124300|124270|1601/], ["Daytona", /daytona|11650|12650/], ["GMT-Master II", /gmt|bruce wayne|12671|11671|batman|pepsi/], ["Yacht-Master", /yacht/], ["Sky-Dweller", /sky ?dweller/], ["Sea-Dweller", /sea[- ]?dweller|126600/], ["Explorer", /explorer|22657|16570/], ["Air-King", /air ?king|126900/], ["Omega", /omega|speedmaster|seamaster/], ["Cartier", /cartier|santos|tank/], ["Patek Philippe", /patek/]];
 function renderProfile() {
   const bought = clients.filter(c => c.status === "Bought"); const rev = bought.reduce((a, c) => a + value(c).v, 0); const est = bought.some(c => value(c).est);
@@ -143,16 +147,20 @@ function field(f, c) {
 const digits = p => String(p || "").replace(/[^\d+]/g, "");
 function openClient(c) {
   openId = c.id; draft = { ...c }; dirty = false; const s = shopFor(c), items = tlOf(c).slice().reverse();
-  $("#sheetBd").innerHTML = `<div class="row sbar"><button class="btn ghost" id="closeS">Close</button><span style="flex:1"></span><button class="btn" id="saveS">Save</button></div>
-  <h1 style="margin:14px 0 2px">${esc(name(c))}</h1>${c.watch_name ? `<p style="margin:0 0 2px">${esc([c.watch_name, c.reference].filter(Boolean).join(" · "))}${specLine(c) ? " · " + esc(specLine(c)) : ""}</p>` : ""}<p class="muted" style="margin:0">${esc(c.status)} · ${ago(lastTouch(c))}${needsFollow(c) ? ' · <span class="chip f">Follow up</span>' : ""}</p>
-  <div class="row" style="margin-top:10px">${c.phone ? `<a class="btn ghost" href="sms:${esc(digits(c.phone))}">Text</a><a class="btn ghost" href="tel:${esc(digits(c.phone))}">Call</a>` : ""}${c.email ? `<a class="btn ghost" href="mailto:${esc(c.email)}">Email</a>` : ""}</div>
-  <div class="sec"><h3>Shopify</h3>${s ? `<div class="kv"><div><b>${s.marketing_state === "SUBSCRIBED" ? "Yes" : "No"}</b><span>on email list</span></div><div><b>${s.orders}</b><span>orders</span></div><div><b class="s">${money(+s.spent)}</b><span>total spent</span></div></div>${(s.tags || []).length ? `<p class="small" style="margin:8px 0 0">${s.tags.map(t => `<span class="chip">${esc(t)}</span>`).join(" ")}</p>` : ""}` : `<p class="muted small">${c.email ? (shopList.length ? "No Shopify customer with this email." : "Sync Shopify from the Email list tab.") : "Add an email to match them in Shopify."}</p>`}</div>
-  <div class="sec"><h3>Timeline</h3><div class="grid2"><div><label for="tlT">Type</label><select id="tlT"><option>Call</option><option>Text</option><option>Email</option><option>Met in person</option><option>Quote sent</option><option>Note</option></select></div><div><label for="tlD">Date</label><input id="tlD" type="date" value="${today()}"></div></div><label for="tlX">What happened</label><textarea id="tlX" style="min-height:60px"></textarea><div class="row" style="margin-top:8px"><button class="btn ghost" id="tlAdd">Add to timeline</button></div>
-  <ul class="tl" id="tlList">${items.map(x => `<li><div class="d">${esc(x.happened_on)} · ${esc(x.kind)}${x.created_by ? " · " + esc(String(x.created_by).split("@")[0]) : ""}</div>${esc(x.body)}</li>`).join("") || '<li class="muted">No entries yet.</li>'}</ul></div>
-  ${GROUPS.map(([g, fs]) => `<div class="sec"><h3>${g}</h3><div class="grid2">${fs.map(f => field(f, c)).join("")}</div></div>`).join("")}
-  <div class="sec"><button class="btn ghost" id="delC" style="color:var(--bad)">Delete client</button></div>
-  <p class="small muted" id="saveMsg" style="margin-top:14px"></p>`;
-  $("#sheet").classList.add("on");
+  const act = (href, ic, l) => href ? `<a class="act" href="${esc(href)}"><span><svg viewBox="0 0 24 24">${ic}</svg></span>${l}</a>` : `<span class="act off"><span><svg viewBox="0 0 24 24">${ic}</svg></span>${l}</span>`;
+  const w = c.watch_name ? [c.watch_name, c.reference].filter(Boolean).join(" · ") : c.watch_requested;
+  const shopLine = s ? `<span class="chip ${s.marketing_state === "SUBSCRIBED" ? "mail" : ""}">${s.marketing_state === "SUBSCRIBED" ? "On email list" : "Not subscribed"}</span>${s.orders ? `<span class="chip">${s.orders} order${s.orders === 1 ? "" : "s"}</span><span class="chip s">${money(+s.spent)} spent</span>` : ""}${(s.tags || []).map(t => `<span class="chip">${esc(t)}</span>`).join("")}` : (c.email && shopList.length ? '<span class="chip">Not in Shopify</span>' : "");
+  $("#sheetBd").innerHTML = `<div class="row sbar"><button class="tbtn" id="closeS">Close</button><span style="flex:1"></span><button class="btn pill" id="saveS">Save</button></div>
+  <div class="chead"><span class="av big ${avClass(c)}">${esc(initials(c))}</span><h1>${esc(name(c))}</h1>${w ? `<p class="cw">${esc(w)}${specLine(c) ? `<span> · ${esc(specLine(c))}</span>` : ""}</p>` : ""}
+  <div class="cmeta"><span class="chip st">${esc(c.status)}</span><span class="chip">${esc(ago(lastTouch(c)))}</span>${needsFollow(c) ? '<span class="chip f">Follow up</span>' : ""}${shopLine}</div></div>
+  <div class="acts">${act(c.phone && "sms:" + digits(c.phone), '<path d="M4 5h16v11H8l-4 4z"/>', "Text")}${act(c.phone && "tel:" + digits(c.phone), '<path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/>', "Call")}${act(c.email && "mailto:" + c.email, '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3.5 6 8.5 7 8.5-7"/>', "Email")}</div>
+  ${GROUPS.map(([g, fs], gi) => `<details class="grp" ${gi < 2 ? "open" : ""}><summary>${g}</summary><div class="grid2">${fs.map(f => field(f, c)).join("")}</div></details>`).join("")}
+  <details class="grp"><summary>Timeline <span class="cnt">${items.length}</span></summary>
+  <div class="tladd"><div class="grid2"><div><label for="tlT">Type</label><select id="tlT"><option>Call</option><option>Text</option><option>Email</option><option>Met in person</option><option>Quote sent</option><option>Note</option></select></div><div><label for="tlD">Date</label><input id="tlD" type="date" value="${today()}"></div></div><label for="tlX">What happened</label><textarea id="tlX" style="min-height:60px"></textarea><button class="btn ghost wide" id="tlAdd">Add to timeline</button></div>
+  <ul class="tl" id="tlList">${items.map(x => `<li><div class="d">${esc(x.happened_on)} · ${esc(x.kind)}${x.created_by ? " · " + esc(String(x.created_by).split("@")[0]) : ""}</div>${esc(x.body)}</li>`).join("") || '<li class="muted">No entries yet.</li>'}</ul></details>
+  <button class="btn ghost wide danger" id="delC">Delete client</button>
+  <p class="small muted" id="saveMsg" style="margin-top:14px;text-align:center"></p>`;
+  $("#sheet").classList.add("on"); $("#sheetBd").scrollTop = 0;
   $("#sheetBd").oninput = e => { const k = e.target.dataset.k; if (k) { draft[k] = e.target.value; dirty = true } };
   $("#sheetBd").onclick = null;
   $("#closeS").onclick = closeSheet; $("#saveS").onclick = saveClient;
@@ -169,7 +177,7 @@ async function saveClient() {
   b.disabled = false;
   if (error) { $("#saveMsg").textContent = "Couldn't save: " + error.message; return }
   if (before && before.status !== patch.status) await sb.from("timeline").insert({ client_id: openId, kind: "Stage", body: "Moved to " + patch.status });
-  dirty = false; $("#saveMsg").textContent = "Saved."; toast("Saved"); loadAll();
+  dirty = false; $("#sheet").classList.remove("on"); openId = null; toast("✓ Saved " + (draft.first_name || "client")); loadAll();
 }
 async function moveStage(id, stage) {
   const c = clients.find(x => x.id === id); if (!c || c.status === stage) return; const prev = c.status; c.status = stage; renderAll();
@@ -190,9 +198,10 @@ $("#board").addEventListener("click", e => { const m = e.target.closest("[data-m
 $("#board").addEventListener("dragstart", e => { const c = e.target.closest(".cc"); if (c) e.dataTransfer.setData("text/plain", c.dataset.id) });
 $("#board").addEventListener("dragover", e => { const col = e.target.closest(".col"); if (col) { e.preventDefault(); $$(".col.drop").forEach(x => x !== col && x.classList.remove("drop")); col.classList.add("drop") } });
 $("#board").addEventListener("drop", e => { const col = e.target.closest(".col"); $$(".col.drop").forEach(x => x.classList.remove("drop")); if (!col) return; e.preventDefault(); moveStage(e.dataTransfer.getData("text/plain"), col.dataset.s) });
-$("#tbl").addEventListener("click", e => { const t = e.target.closest("tr[data-id]"); if (t) openClient(byId(t.dataset.id)) });
+$("#clist").addEventListener("click", e => { const t = e.target.closest("[data-id]"); if (t) openClient(byId(t.dataset.id)) });
+$("#mailF").addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; mailMode = b.dataset.m; $$("#mailF button").forEach(x => x.classList.toggle("on", x === b)); renderList(); renderShopExtra() });
 $("#stF").innerHTML = '<option value="">All stages</option>' + STAGES.map(s => `<option>${s}</option>`).join("");
-["#q", "#stF"].forEach(s => $(s).addEventListener("input", renderList)); $("#eq").addEventListener("input", renderEmail);
+["#q", "#stF"].forEach(s => $(s).addEventListener("input", () => { renderList(); renderShopExtra() }));
 $("#ownF").addEventListener("change", renderAll);
 $("#hideClosed").onclick = e => { hideClosed = !hideClosed; e.currentTarget.classList.toggle("on", hideClosed); renderBoard() };
 $("#followBtn").onclick = e => { onlyFollow = !onlyFollow; e.currentTarget.classList.toggle("on", onlyFollow); renderAll(); if (onlyFollow && !["pipeline", "clients"].includes(cur)) location.hash = "clients" };
@@ -215,7 +224,7 @@ $("#syncShop").onclick = async () => {
   const { data, error } = await sb.functions.invoke("shopify-sync");
   b.disabled = false;
   if (error || data?.error) { const code = data?.error || error.message; $("#syncMsg").textContent = code === "shopify_not_configured" ? "Shopify keys not added yet." : "Sync failed: " + code; return }
-  $("#syncMsg").textContent = `Synced ${data.synced} customers.`; loadAll();
+  toast(`Synced ${data.synced} Shopify customers`); loadAll();
 };
 $("#exportBtn").onclick = () => {
   const cols = ["first_name", "last_name", "status", "owner", "phone", "email", "location", "watch_requested", "watch_name", "reference", "dial_color", "bezel", "bracelet", "case_size", "case_material", "watch_year", "condition", "budget", "deal_value", "set_includes", "source", "instagram", "tiktok", "linkedin", "previous_purchases", "notes", "pref_brands", "pref_models", "wrist_size", "new_or_vintage", "birthday", "anniversary", "last_emailed", "last_reply", "created_at"];
@@ -225,7 +234,7 @@ $("#exportBtn").onclick = () => {
 };
 
 /* ---------- routing, stacked tables, offline ---------- */
-function route() { const v = (location.hash || "#card").slice(1); cur = ["card", "pipeline", "source", "clients", "email", "profile"].includes(v) ? v : "card"; $$(".view").forEach(x => x.classList.toggle("on", x.id === "v-" + cur)); $$("#tabs a").forEach(a => a.classList.toggle("on", a.dataset.v === cur)); scrollTo(0, 0) }
+function route() { const v = (location.hash || "#card").slice(1); const alias = { email: "clients", profile: "card" }; if (v === "email") { mailMode = "sub"; $$("#mailF button").forEach(x => x.classList.toggle("on", x.dataset.m === "sub")); renderList(); renderShopExtra() } cur = alias[v] || (["card", "pipeline", "source", "clients"].includes(v) ? v : "card"); $$(".view").forEach(x => x.classList.toggle("on", x.id === "v-" + cur)); $$("#tabs a").forEach(a => a.classList.toggle("on", a.dataset.v === cur)); scrollTo(0, 0) }
 addEventListener("hashchange", route); route();
 new MutationObserver(() => { for (const c of document.querySelectorAll(".stack td:not([data-l])")) { let i = 0, p = c; while (p = p.previousElementSibling) i += p.colSpan; c.dataset.l = c.closest("table").rows[0].cells[i]?.textContent || "" } }).observe(document.body, { childList: true, subtree: true });
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").then(r => r.update()).catch(() => { });
@@ -262,25 +271,26 @@ function renderSource() {
   $("#sgrid").innerHTML = rows.length ? rows.map(c => {
     const s = sourcing.get(c.id) || { steps: {} }, done = STEPS.filter(([k]) => s.steps[k]).length, ref = wRef(s, c), started = s.started_at ? Date.parse(s.started_at) : null, v = value(c);
     const img = cardImg(s, c, ref);
-    return `<div class="sc" data-sid="${c.id}"><div class="sc-img">${img}${ref ? `<span class="tag">${esc(ref)}</span>` : ""}</div><div class="sc-b"><div class="who">${esc(name(c))}</div><div class="what">${esc(wName(s, c))}</div>${specLine(c) ? `<div class="small muted">${esc(specLine(c))}</div>` : ""}<div class="m row" style="gap:6px">${v.v ? `<span class="chip s">${money(v.v)}${v.est ? " est" : ""}</span>` : ""}${c.set_includes ? `<span class="chip">${esc(c.set_includes)}</span>` : ""}<span class="chip">${esc(c.owner)}</span><span class="chip">${started ? "Sourcing " + ago(started).toLowerCase() : "Sourcing"}</span></div><div class="prog" title="${done} of ${STEPS.length} steps"><i style="width:${done / STEPS.length * 100}%"></i></div><div class="small muted">${done ? `Next: ${esc((STEPS.find(([k]) => !s.steps[k]) || ["", "All done"])[1])}` : "Next: Watch located"}</div></div></div>`;
+    const lastDone = [...STEPS].reverse().find(([k]) => s.steps[k]);
+    const stepTxt = done === STEPS.length ? "Complete" : done ? `Step ${done} of ${STEPS.length} · ${lastDone[1]}` : `Not started · next: ${STEPS[0][1]}`;
+    return `<div class="sc" data-sid="${c.id}"><div class="sc-img">${img}${ref ? `<span class="tag">${esc(ref)}</span>` : ""}</div><div class="sc-b"><div class="who">${esc(name(c))}${v.v ? ` · <span class="s">${money(v.v)}</span>` : ""}</div><div class="what">${esc(wName(s, c))}</div><div class="stp${done === STEPS.length ? " ok" : ""}">${esc(stepTxt)}</div><div class="prog" title="${done} of ${STEPS.length} steps"><i style="width:${Math.max(done ? 6 : 0, done / STEPS.length * 100)}%"></i></div><div class="small muted">${esc(c.owner || "")}${started ? " · " + ago(started).toLowerCase() : ""}</div></div></div>`;
   }).join("") : '<div class="empty">Nobody is in Sourcing right now. Move a client to Sourcing and they appear here.</div>';
 }
 function openSource(c) {
   const s = sourcing.get(c.id) || { client_id: c.id, steps: {} }, draftS = { steps: { ...s.steps }, supplier: s.supplier || "", buy_price: s.buy_price ?? "", notes: s.notes || "" }, v = value(c);
   const img = `<div class="sc-img">${cardImg(s, c, wRef(s, c))}</div>`;
-  $("#sheetBd").innerHTML = `<div class="row sbar"><button class="btn ghost" id="closeS2">Close</button><span style="flex:1"></span><button class="btn" id="saveSrc">Save</button></div>
+  $("#sheetBd").innerHTML = `<div class="row sbar"><button class="tbtn" id="closeS2">Close</button><span style="flex:1"></span><button class="btn pill" id="saveSrc">Save</button></div>
   <h1 style="margin:14px 0 2px">${esc(wName(s, c))}</h1><p class="muted" style="margin:0">For ${esc(name(c))}${wRef(s, c) ? " · ref. " + esc(wRef(s, c)) : ""}</p>
   <div class="shero">${img}</div>
-  <div class="row" style="margin-top:10px"><a class="btn ghost" href="${esc(imgSearch(c, s))}" target="_blank" rel="noopener" style="display:inline-flex;align-items:center;text-decoration:none">Find image</a><label class="btn ghost" style="display:inline-flex;align-items:center;margin:0;color:var(--ink)">${s.photo_path ? "Replace photo" : "Upload photo of the actual watch"}<input type="file" accept="image/*" id="srcPhoto" hidden></label><span class="small muted" id="photoMsg"></span></div>
-  <label for="sImg">Reference image link (paste an image address)</label><div class="row"><input id="sImg" type="url" inputmode="url" placeholder="https://…" value="${esc(s.image_url || "")}" style="flex:1"><button class="btn ghost" id="sImgGo" type="button">Show</button></div>
-  <div class="sec"><h3>Watch details</h3><p class="small muted" style="margin:0 0 4px">What the client asked for: ${esc(c.watch_requested || "not specified")}</p><div class="grid2">${SPECS.map(([k, l, ph]) => `<div><label for="sp_${k}">${l}</label><input id="sp_${k}" data-spec="${k}" value="${esc(c[k] || "")}"></div>`).join("")}</div></div>
-  <div class="sec"><h3>What they want</h3><div class="kv"><div><b class="s">${v.v ? money(v.v) : "—"}</b><span>${v.est ? "budget" : "deal value"}</span></div><div><b>${esc(c.new_or_vintage || "—")}</b><span>new or vintage</span></div></div>${c.notes ? `<p class="small" style="margin:10px 0 0">${esc(c.notes)}</p>` : ""}</div>
-  <div class="sec"><h3>Progress</h3><div class="steps">${STEPS.map(([k, l]) => `<label><input type="checkbox" data-step="${k}" ${draftS.steps[k] ? "checked" : ""}>${esc(l)}<span class="when">${draftS.steps[k] ? esc(String(draftS.steps[k]).slice(0, 10)) : ""}</span></label>`).join("")}</div></div>
+  <details class="amenu"><summary class="btn ghost wide">${s.photo_path || s.image_url ? "Change photo" : "Add photo"}</summary><div class="amenu-b"><a class="mi" href="${esc(imgSearch(c, s))}" target="_blank" rel="noopener">Find an image on Google</a><label class="mi">Upload a photo of the actual watch<input type="file" accept="image/*" id="srcPhoto" hidden></label><div class="mi micol"><span>Paste an image link</span><div class="row"><input id="sImg" type="url" inputmode="url" placeholder="https://…" value="${esc(s.image_url || "")}" style="flex:1"><button class="btn ghost" id="sImgGo" type="button">Show</button></div></div></div></details><span class="small muted" id="photoMsg"></span>
+  <div class="sec"><h3>Progress <span class="cnt">${STEPS.filter(([k]) => draftS.steps[k]).length} of ${STEPS.length}</span></h3><div class="steps">${STEPS.map(([k, l]) => `<label><input type="checkbox" data-step="${k}" ${draftS.steps[k] ? "checked" : ""}>${esc(l)}<span class="when">${draftS.steps[k] ? esc(String(draftS.steps[k]).slice(0, 10)) : ""}</span></label>`).join("")}</div></div>
   <div class="sec"><h3>Deal</h3><div class="grid2"><div><label for="sSup">Supplier / dealer</label><input id="sSup" value="${esc(draftS.supplier)}"></div><div><label for="sBuy">Our buy price ($)</label><input id="sBuy" type="number" inputmode="decimal" class="s" value="${esc(draftS.buy_price)}"></div></div>
   <p class="small" id="margin" style="margin:8px 0 0"></p><label for="sNotes">Sourcing notes</label><textarea id="sNotes">${esc(draftS.notes)}</textarea></div>
+  <details class="grp"><summary>Watch details</summary><p class="small muted" style="margin:0 0 4px">What the client asked for: ${esc(c.watch_requested || "not specified")}</p><div class="grid2">${SPECS.map(([k, l]) => `<div><label for="sp_${k}">${l}</label><input id="sp_${k}" data-spec="${k}" value="${esc(c[k] || "")}"></div>`).join("")}</div></details>
+  <details class="grp"><summary>What they want</summary><div class="kv"><div><b class="s">${v.v ? money(v.v) : "—"}</b><span>${v.est ? "budget" : "deal value"}</span></div><div><b>${esc(c.new_or_vintage || "—")}</b><span>new or vintage</span></div></div>${c.notes ? `<p class="small" style="margin:10px 0 0">${esc(c.notes)}</p>` : ""}</details>
   <div class="row" style="margin-top:14px"><button class="btn ghost" id="openClient">Open client</button><button class="btn ghost" id="markBought">Mark client as Bought</button></div>
   <p class="small muted" id="srcMsg" style="margin-top:12px"></p>`;
-  $("#sheet").classList.add("on");
+  $("#sheet").classList.add("on"); $("#sheetBd").scrollTop = 0;
   const showMargin = () => { const buy = num($("#sBuy").value), sell = num(c.deal_value); $("#margin").innerHTML = buy && sell ? `Margin: <b class="s">${money(sell - buy)}</b> (${Math.round((sell - buy) / sell * 100)}%)` : sell ? "" : '<span class="muted">Add a deal value on the client to see your margin.</span>' };
   showMargin();
   $("#sheetBd").oninput = e => { if (e.target.id === "sBuy") showMargin() };

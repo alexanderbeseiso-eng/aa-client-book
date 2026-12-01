@@ -12,7 +12,7 @@ if (!cfg.SUPABASE_URL || cfg.SUPABASE_URL.includes("YOUR-")) {
 }
 const sb = window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY, { auth: { persistSession: true, autoRefreshToken: true } });
 
-let clients = [], tl = new Map(), shop = new Map(), shopList = [], hideClosed = false, onlyFollow = false, me = null, cur = "card";
+let settings = {}, clients = [], tl = new Map(), shop = new Map(), shopList = [], hideClosed = false, onlyFollow = false, me = null, cur = "card";
 
 function toast(t) { const e = $("#toast"); e.textContent = t; e.style.display = "block"; clearTimeout(toast.t); toast.t = setTimeout(() => e.style.display = "none", 3200) }
 
@@ -78,13 +78,15 @@ async function enter(session) {
 function loadCache() { try { const c = JSON.parse(ls.get("aa_cache") || "null"); if (c) { clients = c.clients; tl = new Map(c.tl); shopList = c.shop; shop = new Map(shopList.filter(s => s.email).map(s => [s.email.toLowerCase(), s])); renderAll() } } catch (e) { } }
 function saveCache() { ls.set("aa_cache", JSON.stringify({ clients, tl: [...tl], shop: shopList })) }
 async function loadAll() {
-  const [c, t, s] = await Promise.all([
+  const [c, t, s, st] = await Promise.all([
     sb.from("clients").select("*").order("created_at", { ascending: false }),
     sb.from("timeline").select("*").order("happened_on", { ascending: true }),
     sb.from("shopify_customers").select("*"),
+    sb.from("app_settings").select("key,value"),
   ]);
   if (c.error) { banner(navigator.onLine ? "Couldn't load clients: " + c.error.message : "You're offline. Showing your last saved copy.", true); return }
   clients = c.data; tl = new Map(); (t.data || []).forEach(x => { if (!tl.has(x.client_id)) tl.set(x.client_id, []); tl.get(x.client_id).push(x) });
+  settings = Object.fromEntries((st.data || []).map(x => [x.key, x.value]));
   shopList = s.data || []; shop = new Map(shopList.filter(x => x.email).map(x => [x.email.toLowerCase(), x]));
   banner(""); saveCache(); renderAll(); if (openId) refreshOpen(); loadSourcing();
 }
@@ -94,7 +96,7 @@ addEventListener("online", loadAll);
 document.addEventListener("visibilitychange", () => { if (!document.hidden && me) loadAll() });
 
 /* ---------- render ---------- */
-function renderAll() { renderBoard(); renderList(); if (typeof renderSource === "function") renderSource(); renderShopExtra(); renderProfile(); $("#fcount").textContent = clients.filter(needsFollow).length }
+function renderAll() { renderBoard(); renderList(); if (typeof renderSource === "function") renderSource(); renderShopExtra(); renderProfile(); renderToday(); renderSettings(); $("#fcount").textContent = clients.filter(needsFollow).length }
 function filtered() { const o = $("#ownF").value; return clients.filter(c => (!o || c.owner === o) && (!onlyFollow || needsFollow(c))) }
 function card(c) { const v = value(c), f = needsFollow(c); return `<div class="cc" draggable="true" data-id="${c.id}"><div class="n">${esc(name(c))}</div><div class="w">${esc(c.watch_name ? [c.watch_name, c.reference].filter(Boolean).join(" · ") : (c.watch_requested || "No watch named"))}</div><div class="m"><button class="chip st" data-move="${c.id}">${esc(c.status)} ▾</button>${v.v ? `<span class="chip s">${money(v.v)}${v.est ? " est" : ""}</span>` : ""}${f ? '<span class="chip f">Follow up</span>' : ""}<span class="chip">${esc(c.owner)}</span>${mailChip(c)}</div></div>` }
 function renderBoard() {
@@ -136,7 +138,8 @@ const GROUPS = [["Contact", [F("first_name", "First name"), F("last_name", "Last
 ["Deal", [F("status", "Stage", "select", STAGES), F("owner", "Owner", "select", ["Alexander", "Arturo"]), F("watch_requested", "Watch requested", "area"), F("deal_value", "Deal value ($)", "number"), F("budget", "Budget"), F("source", "Source"), F("last_emailed", "Last emailed", "date"), F("last_reply", "Last reply", "date"), F("previous_purchases", "Previous purchases")]],
 ["Watch", [F("watch_name", "Watch name"), F("reference", "Reference number"), F("dial_color", "Dial color"), F("bezel", "Bezel"), F("bracelet", "Bracelet"), F("case_size", "Case size"), F("case_material", "Case material"), F("watch_year", "Year / card date"), F("condition", "Condition"), F("set_includes", "Box & papers")]],
 ["Preferences", [F("pref_brands", "Brands"), F("pref_models", "Other models / references"), F("wrist_size", "Wrist size"), F("new_or_vintage", "New or vintage", "select", ["", "New", "Vintage", "Either"]), F("birthday", "Birthday"), F("anniversary", "Anniversary")]],
-["About them", [F("notes", "Client notes", "area")]]];
+["About them", [F("notes", "Client notes", "area")]],
+["Agreement", [F("pay_method", "Payment", "select", ["", "Wire", "Card"]), F("auth_fee", "Authentication fee ($)", "number"), F("billing_address", "Billing address", "area"), F("shipping_address", "Shipping address", "area"), F("serial", "Serial number"), F("card_date", "Warranty card date"), F("auth_center", "Authentication center")]]];
 const SENS = ["phone", "email", "deal_value", "budget"];
 function field(f, c) {
   const v = c[f.k] ?? "", id = "f_" + f.k, s = SENS.includes(f.k) ? " s" : "";
@@ -153,7 +156,7 @@ function openClient(c) {
   $("#sheetBd").innerHTML = `<div class="row sbar"><button class="tbtn" id="closeS">Close</button><span style="flex:1"></span><button class="btn pill" id="saveS">Save</button></div>
   <div class="chead"><span class="av big ${avClass(c)}">${esc(initials(c))}</span><h1>${esc(name(c))}</h1>${w ? `<p class="cw">${esc(w)}${specLine(c) ? `<span> · ${esc(specLine(c))}</span>` : ""}</p>` : ""}
   <div class="cmeta"><span class="chip st">${esc(c.status)}</span><span class="chip">${esc(ago(lastTouch(c)))}</span>${needsFollow(c) ? '<span class="chip f">Follow up</span>' : ""}${shopLine}</div></div>
-  <div class="acts">${act(c.phone && "sms:" + digits(c.phone), '<path d="M4 5h16v11H8l-4 4z"/>', "Text")}${act(c.phone && "tel:" + digits(c.phone), '<path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/>', "Call")}${act(c.email && "mailto:" + c.email, '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3.5 6 8.5 7 8.5-7"/>', "Email")}</div>
+  <div class="acts">${act(c.phone && "sms:" + digits(c.phone), '<path d="M4 5h16v11H8l-4 4z"/>', "Text")}${act(c.phone && "tel:" + digits(c.phone), '<path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/>', "Call")}${act(c.email && "mailto:" + c.email, '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3.5 6 8.5 7 8.5-7"/>', "Email")}<button type="button" class="act" id="tplBtn"><span><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h10M4 18h7"/><path d="m15 15 2 2 4-4"/></svg></span>Templates</button><button type="button" class="act" id="revBtn"><span><svg viewBox="0 0 24 24"><path d="M12 3l2.6 5.4 5.9.8-4.3 4.1 1 5.8L12 16.4 6.8 19.1l1-5.8L3.5 9.2l5.9-.8z"/></svg></span>${c.review_requested_at ? "Asked ✓" : "Review"}</button></div>
   ${GROUPS.map(([g, fs], gi) => `<details class="grp" ${gi < 2 ? "open" : ""}><summary>${g}</summary><div class="grid2">${fs.map(f => field(f, c)).join("")}</div></details>`).join("")}
   <details class="grp"><summary>Timeline <span class="cnt">${items.length}</span></summary>
   <div class="tladd"><div class="grid2"><div><label for="tlT">Type</label><select id="tlT"><option>Call</option><option>Text</option><option>Email</option><option>Met in person</option><option>Quote sent</option><option>Note</option></select></div><div><label for="tlD">Date</label><input id="tlD" type="date" value="${today()}"></div></div><label for="tlX">What happened</label><textarea id="tlX" style="min-height:60px"></textarea><button class="btn ghost wide" id="tlAdd">Add to timeline</button></div>
@@ -164,6 +167,7 @@ function openClient(c) {
   $("#sheetBd").oninput = e => { const k = e.target.dataset.k; if (k) { draft[k] = e.target.value; dirty = true } };
   $("#sheetBd").onclick = null;
   $("#closeS").onclick = closeSheet; $("#saveS").onclick = saveClient;
+  $("#tplBtn").onclick = () => tplSheet(c); $("#revBtn").onclick = () => reviewSheet(c);
   $("#tlAdd").onclick = async () => { const t = $("#tlX").value.trim(); if (!t) return; const b = $("#tlAdd"); b.disabled = true; const { error } = await sb.from("timeline").insert({ client_id: c.id, happened_on: $("#tlD").value || today(), kind: $("#tlT").value, body: t }); b.disabled = false; if (error) { toast("Couldn't add: " + error.message); return } $("#tlX").value = ""; toast("Added to timeline"); await loadAll() };
   $("#delC").onclick = () => { const b = $("#delC"); if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = "Tap again to delete permanently"; return } sb.from("clients").delete().eq("id", c.id).then(({ error }) => { if (error) toast(error.message); else { $("#sheet").classList.remove("on"); openId = null; toast("Client deleted"); loadAll() } }) };
 }
@@ -171,19 +175,21 @@ function refreshOpen() { const c = clients.find(x => x.id === openId); if (c && 
 function closeSheet() { if (dirty && !$("#sheet").dataset.warned) { $("#sheet").dataset.warned = 1; $("#saveMsg").textContent = "You have unsaved changes. Tap Close again to discard them."; return } delete $("#sheet").dataset.warned; $("#sheet").classList.remove("on"); openId = null; dirty = false }
 async function saveClient() {
   const b = $("#saveS"); b.disabled = true; $("#saveMsg").textContent = "Saving…";
-  const patch = {}; GROUPS.forEach(([, fs]) => fs.forEach(f => { let v = draft[f.k]; if (f.type === "date") { patch[f.k] = v ? v : null; return } if (f.k === "deal_value") { const n = parseFloat(String(v ?? "").replace(/[^0-9.\-]/g, "")); patch[f.k] = isFinite(n) ? n : null; return } patch[f.k] = v ?? "" }));
+  const patch = {}; GROUPS.forEach(([, fs]) => fs.forEach(f => { let v = draft[f.k]; if (f.type === "date") { patch[f.k] = v ? v : null; return } if (f.k === "deal_value" || f.k === "auth_fee") { const n = parseFloat(String(v ?? "").replace(/[^0-9.\-]/g, "")); patch[f.k] = isFinite(n) ? n : null; return } patch[f.k] = v ?? "" }));
   const before = clients.find(x => x.id === openId);
   const { error } = await sb.from("clients").update(patch).eq("id", openId);
   b.disabled = false;
   if (error) { $("#saveMsg").textContent = "Couldn't save: " + error.message; return }
   if (before && before.status !== patch.status) await sb.from("timeline").insert({ client_id: openId, kind: "Stage", body: "Moved to " + patch.status });
   dirty = false; $("#sheet").classList.remove("on"); openId = null; toast("✓ Saved " + (draft.first_name || "client")); loadAll();
+  if (before && before.status !== "Bought" && patch.status === "Bought") setTimeout(() => reviewSheet({ ...before, ...patch }, true), 450);
 }
 async function moveStage(id, stage) {
   const c = clients.find(x => x.id === id); if (!c || c.status === stage) return; const prev = c.status; c.status = stage; renderAll();
   const { error } = await sb.from("clients").update({ status: stage }).eq("id", id);
   if (error) { c.status = prev; renderAll(); toast("Couldn't move: " + error.message); return }
   await sb.from("timeline").insert({ client_id: id, kind: "Stage", body: "Moved to " + stage }); toast(`${name(c)} → ${stage}`);
+  if (stage === "Bought") setTimeout(() => reviewSheet(c, true), 350);
 }
 function stagePicker(id) {
   const c = clients.find(x => x.id === id);
@@ -234,7 +240,7 @@ $("#exportBtn").onclick = () => {
 };
 
 /* ---------- routing, stacked tables, offline ---------- */
-function route() { const v = (location.hash || "#card").slice(1); const alias = { email: "clients", profile: "card" }; if (v === "email") { mailMode = "sub"; $$("#mailF button").forEach(x => x.classList.toggle("on", x.dataset.m === "sub")); renderList(); renderShopExtra() } cur = alias[v] || (["card", "pipeline", "source", "clients"].includes(v) ? v : "card"); $$(".view").forEach(x => x.classList.toggle("on", x.id === "v-" + cur)); $$("#tabs a").forEach(a => a.classList.toggle("on", a.dataset.v === cur)); scrollTo(0, 0) }
+function route() { const v = (location.hash || "#card").slice(1); const alias = { email: "clients", profile: "card" }; if (v === "email") { mailMode = "sub"; $$("#mailF button").forEach(x => x.classList.toggle("on", x.dataset.m === "sub")); renderList(); renderShopExtra() } cur = alias[v] || (["card", "pipeline", "source", "clients"].includes(v) ? v : "card"); $$(".view").forEach(x => x.classList.toggle("on", x.id === "v-" + cur)); $$("#tabs a").forEach(a => a.classList.toggle("on", a.dataset.v === cur)); if (!dirty) { $("#sheet").classList.remove("on"); openId = null } scrollTo(0, 0) }
 addEventListener("hashchange", route); route();
 new MutationObserver(() => { for (const c of document.querySelectorAll(".stack td:not([data-l])")) { let i = 0, p = c; while (p = p.previousElementSibling) i += p.colSpan; c.dataset.l = c.closest("table").rows[0].cells[i]?.textContent || "" } }).observe(document.body, { childList: true, subtree: true });
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").then(r => r.update()).catch(() => { });
@@ -283,7 +289,7 @@ function openSource(c) {
   <h1 style="margin:14px 0 2px">${esc(wName(s, c))}</h1><p class="muted" style="margin:0">For ${esc(name(c))}${wRef(s, c) ? " · ref. " + esc(wRef(s, c)) : ""}</p>
   <div class="shero">${img}</div>
   <details class="amenu"><summary class="btn ghost wide">${s.photo_path || s.image_url ? "Change photo" : "Add photo"}</summary><div class="amenu-b"><a class="mi" href="${esc(imgSearch(c, s))}" target="_blank" rel="noopener">Find an image on Google</a><label class="mi">Upload a photo of the actual watch<input type="file" accept="image/*" id="srcPhoto" hidden></label><div class="mi micol"><span>Paste an image link</span><div class="row"><input id="sImg" type="url" inputmode="url" placeholder="https://…" value="${esc(s.image_url || "")}" style="flex:1"><button class="btn ghost" id="sImgGo" type="button">Show</button></div></div></div></details><span class="small muted" id="photoMsg"></span>
-  <div class="sec"><h3>Progress <span class="cnt">${STEPS.filter(([k]) => draftS.steps[k]).length} of ${STEPS.length}</span></h3><div class="steps">${STEPS.map(([k, l]) => `<label><input type="checkbox" data-step="${k}" ${draftS.steps[k] ? "checked" : ""}>${esc(l)}<span class="when">${draftS.steps[k] ? esc(String(draftS.steps[k]).slice(0, 10)) : ""}</span></label>`).join("")}</div></div>
+  <div class="sec"><h3>Progress <span class="cnt">${STEPS.filter(([k]) => draftS.steps[k]).length} of ${STEPS.length}</span></h3><div class="steps">${STEPS.map(([k, l]) => `<label><input type="checkbox" data-step="${k}" ${draftS.steps[k] ? "checked" : ""}>${esc(l)}<span class="when">${draftS.steps[k] ? esc(String(draftS.steps[k]).slice(0, 10)) : ""}</span></label>`).join("")}</div><div id="stepPrompt"></div></div>
   <div class="sec"><h3>Deal</h3><div class="grid2"><div><label for="sSup">Supplier / dealer</label><input id="sSup" value="${esc(draftS.supplier)}"></div><div><label for="sBuy">Our buy price ($)</label><input id="sBuy" type="number" inputmode="decimal" class="s" value="${esc(draftS.buy_price)}"></div></div>
   <p class="small" id="margin" style="margin:8px 0 0"></p><label for="sNotes">Sourcing notes</label><textarea id="sNotes">${esc(draftS.notes)}</textarea></div>
   <details class="grp"><summary>Watch details</summary><p class="small muted" style="margin:0 0 4px">What the client asked for: ${esc(c.watch_requested || "not specified")}</p><div class="grid2">${SPECS.map(([k, l]) => `<div><label for="sp_${k}">${l}</label><input id="sp_${k}" data-spec="${k}" value="${esc(c[k] || "")}"></div>`).join("")}</div></details>
@@ -295,7 +301,7 @@ function openSource(c) {
   showMargin();
   $("#sheetBd").oninput = e => { if (e.target.id === "sBuy") showMargin() };
   $("#sheetBd").onclick = null;
-  $$(".steps input").forEach(i => i.onchange = () => { draftS.steps[i.dataset.step] = i.checked ? today() : undefined; i.parentElement.querySelector(".when").textContent = i.checked ? today() : "" });
+  $$(".steps input").forEach(i => i.onchange = () => { draftS.steps[i.dataset.step] = i.checked ? today() : undefined; i.parentElement.querySelector(".when").textContent = i.checked ? today() : ""; stepPrompt(c, i.checked ? i.dataset.step : null) });
   $("#closeS2").onclick = () => { $("#sheet").classList.remove("on") };
   $("#openClient").onclick = () => openClient(c);
   $("#markBought").onclick = async () => { await saveSrc(); await moveStage(c.id, "Bought"); $("#sheet").classList.remove("on"); loadAll() };
@@ -336,3 +342,90 @@ startAuth();
     else if (!on && locked) { Object.assign(b.style, { position: "", top: "", left: "", right: "", width: "" }); window.scrollTo(0, y); locked = false }
   }).observe(sh, { attributes: true, attributeFilter: ["class"] });
 })();
+
+/* ---------- automations: templates, reviews, sourcing updates, Today ---------- */
+const REVIEW_URL = "https://www.trustpilot.com/evaluate/aatimetrading.com";
+const first = c => (c.first_name || name(c).split(" ")[0] || "there").trim();
+const watchOf = c => c.watch_name || c.watch_requested || "watch";
+const priceOf = c => { const v = num(c.deal_value) || num(c.budget); return v ? money(v) : "[price]" };
+const TPL = [
+  { id: "quote", t: "Quote", s: c => `Your quote for the ${watchOf(c)}`, b: c => `Hi ${first(c)}, here's your quote for the ${watchOf(c)}: ${priceOf(c)} all-in, including insured shipping. Let me know if you'd like to move forward and I'll send over the purchase agreement.` },
+  { id: "follow", t: "Follow up", s: c => `Following up on the ${watchOf(c)}`, b: c => `Hi ${first(c)}, just checking in on the ${watchOf(c)}. Are you still interested? Happy to get you an updated price.` },
+  { id: "found", t: "Watch located", step: "found", s: c => `Found your ${watchOf(c)}`, b: c => `Hi ${first(c)}, I found a ${watchOf(c)} that matches what you're after. Sending photos and details over now.` },
+  { id: "paid", t: "Payment received", step: "paid", s: c => `Payment received`, b: c => `Hi ${first(c)}, your payment came through, thank you! I'm securing your ${watchOf(c)} now and will keep you updated every step of the way.` },
+  { id: "bought", t: "Watch secured", step: "bought", s: c => `Your ${watchOf(c)} is secured`, b: c => `Good news ${first(c)}, your ${watchOf(c)} is secured. I'll send updates as it moves through authentication and shipping.` },
+  { id: "auth", t: "Authenticated", step: "auth", s: c => `Your ${watchOf(c)} passed authentication`, b: c => `Hi ${first(c)}, your ${watchOf(c)} passed third-party authentication. It's being packed up to ship to you next.` },
+  { id: "shipped", t: "Shipped", step: "shipped", s: c => `Your ${watchOf(c)} has shipped`, b: c => `Your ${watchOf(c)} just shipped, ${first(c)}! It's fully insured and will need a signature on delivery. Tracking: ` },
+  { id: "delivered", t: "Delivered", step: "delivered", s: c => `Enjoy your ${watchOf(c)}`, b: c => `Hope you're loving the ${watchOf(c)}, ${first(c)}! Thank you for trusting us with it. If you have a minute, an honest review would mean a lot to a small business like ours: ${REVIEW_URL}` },
+  { id: "c30", t: "1-month check-in", s: c => `How's the ${watchOf(c)}?`, b: c => `Hey ${first(c)}, it's been about a month with your ${watchOf(c)}. How's it wearing? If anything else is on your list, I'm always on the hunt.` },
+  { id: "c365", t: "1-year check-in", s: c => `One year with your ${watchOf(c)}`, b: c => `Happy one year with your ${watchOf(c)}, ${first(c)}! If you're thinking about adding to the collection or trading up, let me know.` },
+  { id: "bday", t: "Birthday", s: c => `Happy birthday, ${first(c)}`, b: c => `Happy birthday ${first(c)}! Hope it's a great one.` },
+];
+const smsHref = (c, body) => `sms:${digits(c.phone)}&body=${encodeURIComponent(body)}`;
+const mailHref = (c, sub, body, bcc) => `mailto:${String(c.email || "").replace(/[^\w.@+-]/g, "")}?${bcc ? "bcc=" + String(bcc).replace(/[^\w.@+-]/g, "") + "&" : ""}subject=${encodeURIComponent(sub)}&body=${encodeURIComponent(body)}`;
+async function logSent(c, title, how) { await sb.from("timeline").insert({ client_id: c.id, kind: how, body: `${title} (${how.toLowerCase()} template)` }); loadAll() }
+function sendBtns(c, tp) {
+  const b = tp.b(c);
+  return `<div class="tsend">${c.phone ? `<a class="btn ghost" data-log="${esc(tp.t)}" data-how="Text" href="${esc(smsHref(c, b))}">Text</a>` : ""}${c.email ? `<a class="btn ghost" data-log="${esc(tp.t)}" data-how="Email" href="${esc(mailHref(c, tp.s(c), b))}">Email</a>` : ""}${!c.phone && !c.email ? '<span class="small muted">Add a phone or email to send.</span>' : ""}</div>`;
+}
+function bindLog(c) { $$("#sheetBd [data-log]").forEach(a => a.addEventListener("click", () => setTimeout(() => logSent(c, a.dataset.log, a.dataset.how), 300))) }
+function tplSheet(c) {
+  $("#sheetBd").innerHTML = `<div class="row sbar"><button class="tbtn" id="tBack">‹ ${esc(first(c))}</button><span style="flex:1"></span></div>
+  <h1 style="margin:14px 0 4px">Templates</h1><p class="small muted" style="margin:0 0 12px">Tap Text or Email to open it ready to send. It's logged on ${esc(first(c))}'s timeline.</p>
+  <div class="tpls">${TPL.map(tp => `<details class="grp tpl"><summary>${esc(tp.t)}</summary><p class="tb">${esc(tp.b(c))}</p>${sendBtns(c, tp)}</details>`).join("")}</div>`;
+  $("#sheet").classList.add("on"); $("#sheetBd").scrollTop = 0; $("#sheetBd").oninput = null; $("#sheetBd").onclick = null;
+  $("#tBack").onclick = () => openClient(byId(c.id) || c); bindLog(c);
+}
+function reviewSheet(c, auto) {
+  const bcc = settings.trustpilot_bcc, msg = `Hi ${first(c)}, thank you again for trusting us with your ${watchOf(c)}. You'll get a short email from Trustpilot asking about your experience. If you have a minute, an honest review would mean a lot to a small business like ours.`;
+  const sms = `Hi ${first(c)}, thank you again for trusting us with your ${watchOf(c)}! If you have a minute, an honest review would mean a lot to us: ${REVIEW_URL}`;
+  $("#sheetBd").innerHTML = `<div class="row sbar"><button class="tbtn" id="rClose">${auto ? "Not now" : "‹ Back"}</button><span style="flex:1"></span></div>
+  <div class="chead"><span class="av big a1">★</span><h1>${auto ? `${esc(first(c))} bought!` : "Ask for a review"}</h1><p class="cw">${auto ? "Send a Trustpilot review request now?" : esc(name(c))}${c.review_requested_at ? `<br><span>Last asked ${esc(ago(Date.parse(c.review_requested_at)).toLowerCase())}</span>` : ""}</p></div>
+  ${c.email && bcc ? `<a class="btn wide" id="rMail" href="${esc(mailHref(c, "Thank you from A&A Time Trading", msg, bcc))}">Send Trustpilot invite (email)</a><p class="small muted" style="margin:6px 2px 0">Opens an email to ${esc(c.email)} with your Trustpilot invite address in BCC. Trustpilot then emails them an official review invitation.</p>` : `<p class="small muted">${!c.email ? "Add an email to send the official Trustpilot invite." : "Add your Trustpilot invite address in Settings (Card tab) to send official invites."}</p>`}
+  ${c.phone ? `<a class="btn ghost wide" id="rSms" href="${esc(smsHref(c, sms))}">Text the review link</a>` : ""}
+  <p class="small muted" style="margin:14px 2px 0">Trustpilot's rules: ask every customer the same way, and never offer anything in return for a review.</p>`;
+  $("#sheet").classList.add("on"); $("#sheetBd").scrollTop = 0; $("#sheetBd").oninput = null; $("#sheetBd").onclick = null;
+  $("#rClose").onclick = () => { if (auto) $("#sheet").classList.remove("on"); else openClient(byId(c.id) || c) };
+  const mark = how => setTimeout(async () => { await sb.from("clients").update({ review_requested_at: new Date().toISOString() }).eq("id", c.id); await sb.from("timeline").insert({ client_id: c.id, kind: how, body: "Review requested (Trustpilot)" }); toast("✓ Review request logged"); $("#sheet").classList.remove("on"); loadAll() }, 400);
+  $("#rMail") && ($("#rMail").onclick = () => mark("Email")); $("#rSms") && ($("#rSms").onclick = () => mark("Text"));
+}
+function stepPrompt(c, step) {
+  const box = $("#stepPrompt"); if (!box) return; const tp = step && TPL.find(t => t.step === step);
+  if (!tp || (!c.phone && !c.email)) { box.innerHTML = ""; return }
+  box.innerHTML = `<div class="sprompt"><b>Send ${esc(first(c))} an update?</b><p class="tb">${esc(tp.b(c))}</p>${sendBtns(c, tp)}</div>`; bindLog(c);
+}
+function bdayNext(t) {
+  const s = String(t || "").trim(); if (!s) return null; const y = new Date().getFullYear(); let m, d;
+  let r = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/) || null; if (r) { m = +r[2]; d = +r[3] }
+  else if ((r = s.match(/^(\d{1,2})[\/.-](\d{1,2})/))) { m = +r[1]; d = +r[2] }
+  else { const p = Date.parse(s.replace(/,?\s*\d{4}$/, "") + " " + y); if (isNaN(p)) return null; const x = new Date(p); m = x.getMonth() + 1; d = x.getDate() }
+  if (!m || !d || m > 12 || d > 31) return null;
+  const now = new Date(); now.setHours(0, 0, 0, 0); let n = new Date(y, m - 1, d); if (n < now) n = new Date(y + 1, m - 1, d); return n;
+}
+const sentThis = (c, re, since) => tlOf(c).some(x => re.test(x.body || "") && (!since || (dval(x.happened_on) || 0) >= since));
+function todayItems() {
+  const out = [], day = 864e5, now = Date.now();
+  for (const c of clients) {
+    const b = dval(c.bought_on);
+    if (c.status === "Bought" && b && !c.review_requested_at && now - b < 90 * day) out.push({ c, k: "review", t: `Ask ${first(c)} for a review`, s: `Bought ${ago(b).toLowerCase()}` });
+    if (b && now - b >= 30 * day && now - b < 300 * day && !sentThis(c, /1-month check-in/)) out.push({ c, k: "c30", t: `1-month check-in with ${first(c)}`, s: watchOf(c) });
+    if (b && now - b >= 365 * day && !sentThis(c, /1-year check-in/)) out.push({ c, k: "c365", t: `1-year check-in with ${first(c)}`, s: watchOf(c) });
+    const bd = bdayNext(c.birthday); if (bd && bd - now < 7 * day && !sentThis(c, /Birthday/, now - 30 * day)) out.push({ c, k: "bday", t: `${first(c)}'s birthday`, s: bd.toLocaleDateString("en-US", { month: "short", day: "numeric" }) });
+    if (c.status === "Sourcing") { const s = sourcing.get(c.id) || {}, ds = Object.values(s.steps || {}).map(dval).filter(Boolean), lastS = ds.length ? Math.max(...ds) : dval(s.started_at) || lastTouch(c); if (lastS && now - lastS > 5 * day) out.push({ c, k: "stall", t: `${first(c)}'s sourcing has stalled`, s: `No progress in ${Math.floor((now - lastS) / day)} days` }) }
+  }
+  return out;
+}
+function renderToday() {
+  const box = $("#today"); if (!box) return; const items = todayItems(), f = clients.filter(needsFollow).length;
+  box.innerHTML = items.length || f ? `<h3 class="ghead">Today · ${items.length + (f ? 1 : 0)}</h3><div class="ilist">${f ? `<button class="irow" data-today="follow"><span class="av a1">${f}</span><span class="it"><span class="in"><b>${f} client${f === 1 ? "" : "s"} need a follow-up</b></span><span class="is">No contact in 7+ days</span></span><span class="ia"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2"><path d="m9 6 6 6-6 6"/></svg></span></button>` : ""}${items.map((x, i) => `<button class="irow" data-ti="${i}"><span class="av ${x.k === "review" ? "a1" : x.k === "stall" ? "a3" : avClass(x.c)}">${x.k === "review" ? "★" : x.k === "bday" ? "🎂" : esc(initials(x.c))}</span><span class="it"><span class="in"><b>${esc(x.t)}</b></span><span class="is">${esc(x.s)}</span></span><span class="ia">${x.k === "stall" ? "Open" : "Send"}</span></button>`).join("")}</div><h3 class="ghead">All clients</h3>` : "";
+  box.onclick = e => {
+    if (e.target.closest("[data-today=follow]")) { $("#followBtn").click(); return }
+    const r = e.target.closest("[data-ti]"); if (!r) return; const x = items[+r.dataset.ti];
+    if (x.k === "review") reviewSheet(x.c); else if (x.k === "stall") openSource(x.c); else { tplSheet(x.c); setTimeout(() => { const d = $$("#sheetBd details.tpl")[TPL.findIndex(t => t.id === x.k)]; if (d) { d.open = true; d.scrollIntoView({ block: "center" }) } }, 60) }
+  };
+}
+function renderSettings() {
+  const box = $("#settings"); if (!box) return; if (box.dataset.ready) { const i = $("#setBcc"); if (i && document.activeElement !== i) i.value = settings.trustpilot_bcc || ""; return } box.dataset.ready = 1;
+  box.innerHTML = `<h3>Settings</h3><label for="setBcc">Trustpilot invite address (BCC)</label><div class="row"><input id="setBcc" type="email" value="${esc(settings.trustpilot_bcc || "")}" style="flex:1"><button class="btn ghost" id="setSave">Save</button></div><p class="small muted" style="margin:6px 0 0">Shopify syncs automatically every night at 3am.</p>`;
+  $("#setSave").onclick = async () => { const v = $("#setBcc").value.trim(); const { error } = await sb.from("app_settings").upsert({ key: "trustpilot_bcc", value: v, updated_at: new Date().toISOString() }); if (error) toast("Couldn't save: " + error.message); else { settings.trustpilot_bcc = v; toast("✓ Settings saved") } };
+}

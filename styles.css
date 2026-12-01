@@ -483,3 +483,14 @@ details.amenu>summary::-webkit-details-marker{display:none}
 main{padding-top:12px}
 .vc-photo{object-position:50% 40%}
 .vc .hint{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;font-size:11px}
+/* automations */
+.tb{margin:0 0 10px;font-size:15px;line-height:1.45;color:var(--ink);background:var(--fill);border-radius:12px;padding:10px 12px}
+.tsend{display:flex;gap:8px}.tsend .btn{flex:1}
+details.tpl[open]{padding-bottom:12px}
+.sprompt{margin-top:10px;background:var(--paper);border-radius:14px;padding:12px;box-shadow:var(--shadow);border:1.5px solid var(--tint)}
+.sprompt b{display:block;margin-bottom:8px;font-size:15px}
+.acts{grid-template-columns:repeat(5,1fr);gap:6px}
+.act{font-size:11px;padding:9px 2px 7px;border:0;font-family:inherit}
+#today .ia{color:var(--tint);font-weight:600}
+#today .av{font-size:16px}
+a.btn{display:inline-flex}

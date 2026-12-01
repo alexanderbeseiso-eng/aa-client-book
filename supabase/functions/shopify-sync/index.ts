@@ -8,7 +8,7 @@ import { createClient } from "npm:@supabase/supabase-js@2.45.4";
 
 const cors = {
   "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-cron-secret",
 };
 const json = (b: unknown, status = 200) =>
   new Response(JSON.stringify(b), { status, headers: { ...cors, "Content-Type": "application/json" } });
@@ -23,12 +23,20 @@ Deno.serve(async (req) => {
   const admin = createClient(url, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
 
   // Only signed-in members may trigger a sync.
-  const jwt = (req.headers.get("Authorization") || "").replace("Bearer ", "");
-  const { data: u } = await admin.auth.getUser(jwt);
-  const email = u?.user?.email?.toLowerCase();
-  if (!email) return json({ error: "not_signed_in" }, 401);
-  const { data: m } = await admin.from("members").select("email").ilike("email", email).maybeSingle();
-  if (!m) return json({ error: "not_a_member" }, 403);
+  const cronKey = req.headers.get("x-cron-secret");
+  let allowed = false;
+  if (cronKey) {
+    const { data: cs } = await admin.from("app_settings").select("value").eq("key", "cron_secret").maybeSingle();
+    allowed = !!cs?.value && cs.value === cronKey;
+  }
+  if (!allowed) {
+    const jwt = (req.headers.get("Authorization") || "").replace("Bearer ", "");
+    const { data: u } = await admin.auth.getUser(jwt);
+    const email = u?.user?.email?.toLowerCase();
+    if (!email) return json({ error: "not_signed_in" }, 401);
+    const { data: m } = await admin.from("members").select("email").ilike("email", email).maybeSingle();
+    if (!m) return json({ error: "not_a_member" }, 403);
+  }
 
   const store = Deno.env.get("SHOPIFY_STORE") || "0f4pmj-tv.myshopify.com", cid = Deno.env.get("SHOPIFY_CLIENT_ID"), csec = Deno.env.get("SHOPIFY_CLIENT_SECRET");
   if (!store || !cid || !csec) return json({ error: "shopify_not_configured" }, 200);

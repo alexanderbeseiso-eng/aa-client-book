@@ -15,7 +15,7 @@
 <link rel="icon" href="icons/icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=12">
+<link rel="stylesheet" href="styles.css?v=13">
 </head>
 <body>
 <div id="login" class="login" hidden>
@@ -112,6 +112,7 @@
   </div>
   <h3 style="margin:22px 0 8px">What Grailzee buyers said</h3>
   <div class="rev" id="rev"></div>
+    <div class="panel" id="settings" style="margin-top:18px"></div>
   </div>
 </section>
 
@@ -143,6 +144,7 @@
   <div class="segc" id="mailF" role="tablist"><button data-m="" class="on">All</button><button data-m="sub">Email list</button><button data-m="not">Not subscribed</button></div>
   <div class="frow"><select id="stF" aria-label="Stage"></select><button class="ic" id="syncShop">Sync Shopify</button></div>
   <p class="small muted" id="syncMsg"></p>
+  <div id="today"></div>
   <div class="ilist" id="clist"></div>
   <div id="shopExtra"></div>
 </section>
@@ -166,6 +168,6 @@
 <script src="vendor/qrcode.min.js"></script>
 <script src="vendor/supabase.js"></script>
 <script src="config.js"></script>
-<script type="module" src="app.js?v=12"></script>
+<script type="module" src="app.js?v=13"></script>
 </body>
 </html>

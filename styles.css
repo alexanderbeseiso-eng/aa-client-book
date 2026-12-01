@@ -494,3 +494,5 @@ details.tpl[open]{padding-bottom:12px}
 #today .ia{color:var(--tint);font-weight:600}
 #today .av{font-size:16px}
 a.btn{display:inline-flex}
+.acts{grid-template-columns:repeat(3,1fr);gap:8px}.act{font-size:12px}
+#agKind{grid-template-columns:1fr 1fr}

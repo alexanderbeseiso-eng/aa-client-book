@@ -426,7 +426,8 @@ function renderToday() {
 }
 function renderSettings() {
   const box = $("#settings"); if (!box) return; if (box.dataset.ready) { const i = $("#setBcc"); if (i && document.activeElement !== i) i.value = settings.trustpilot_bcc || ""; return } box.dataset.ready = 1;
-  box.innerHTML = `<h3>Settings</h3><label for="setBcc">Trustpilot invite address (BCC)</label><div class="row"><input id="setBcc" type="email" value="${esc(settings.trustpilot_bcc || "")}" style="flex:1"><button class="btn ghost" id="setSave">Save</button></div><p class="small muted" style="margin:6px 0 0">Shopify syncs automatically every night at 3am.</p>`;
+  box.innerHTML = `<h3>Settings</h3><label for="setBcc">Trustpilot invite address (BCC)</label><div class="row"><input id="setBcc" type="email" value="${esc(settings.trustpilot_bcc || "")}" style="flex:1"><button class="btn ghost" id="setSave">Save</button></div><p class="small muted" style="margin:6px 0 0">Shopify syncs automatically every night at 3am. Your morning email arrives around 7:30am.</p><button class="btn ghost wide" id="digTest">Send me today's email now</button>`;
+  $("#digTest").onclick = async () => { const b = $("#digTest"); b.disabled = true; b.textContent = "Sending…"; const { data, error } = await sb.functions.invoke("daily-digest"); b.disabled = false; b.textContent = "Send me today's email now"; toast(error ? "Couldn't send: " + error.message : data?.error === "gmail_not_configured" ? "Add the Gmail secrets in Supabase first" : data?.error ? "Couldn't send: " + (data.detail || data.error) : `✓ Sent (${data.items} items)`) };
   $("#setSave").onclick = async () => { const v = $("#setBcc").value.trim(); const { error } = await sb.from("app_settings").upsert({ key: "trustpilot_bcc", value: v, updated_at: new Date().toISOString() }); if (error) toast("Couldn't save: " + error.message); else { settings.trustpilot_bcc = v; toast("✓ Settings saved") } };
 }
 

@@ -156,7 +156,7 @@ function openClient(c) {
   $("#sheetBd").innerHTML = `<div class="row sbar"><button class="tbtn" id="closeS">Close</button><span style="flex:1"></span><button class="btn pill" id="saveS">Save</button></div>
   <div class="chead"><span class="av big ${avClass(c)}">${esc(initials(c))}</span><h1>${esc(name(c))}</h1>${w ? `<p class="cw">${esc(w)}${specLine(c) ? `<span> · ${esc(specLine(c))}</span>` : ""}</p>` : ""}
   <div class="cmeta"><span class="chip st">${esc(c.status)}</span><span class="chip">${esc(ago(lastTouch(c)))}</span>${needsFollow(c) ? '<span class="chip f">Follow up</span>' : ""}${shopLine}</div></div>
-  <div class="acts">${act(c.phone && "sms:" + digits(c.phone), '<path d="M4 5h16v11H8l-4 4z"/>', "Text")}${act(c.phone && "tel:" + digits(c.phone), '<path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/>', "Call")}${act(c.email && "mailto:" + c.email, '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3.5 6 8.5 7 8.5-7"/>', "Email")}<button type="button" class="act" id="tplBtn"><span><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h10M4 18h7"/><path d="m15 15 2 2 4-4"/></svg></span>Templates</button><button type="button" class="act" id="agBtn"><span><svg viewBox="0 0 24 24"><path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5M10 13h6M10 17h4"/></svg></span>Agreement</button><button type="button" class="act" id="revBtn"><span><svg viewBox="0 0 24 24"><path d="M12 3l2.6 5.4 5.9.8-4.3 4.1 1 5.8L12 16.4 6.8 19.1l1-5.8L3.5 9.2l5.9-.8z"/></svg></span>${c.review_requested_at ? "Asked ✓" : "Review"}</button></div>
+  <div class="acts">${act(c.phone && "sms:" + digits(c.phone), '<path d="M4 5h16v11H8l-4 4z"/>', "Text")}${act(c.phone && "tel:" + digits(c.phone), '<path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/>', "Call")}${c.email ? `<button type="button" class="act" id="mailBtn"><span><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3.5 6 8.5 7 8.5-7"/></svg></span>Email</button>` : act("", '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3.5 6 8.5 7 8.5-7"/>', "Email")}<button type="button" class="act" id="tplBtn"><span><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h10M4 18h7"/><path d="m15 15 2 2 4-4"/></svg></span>Templates</button><button type="button" class="act" id="agBtn"><span><svg viewBox="0 0 24 24"><path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5M10 13h6M10 17h4"/></svg></span>Agreement</button><button type="button" class="act" id="revBtn"><span><svg viewBox="0 0 24 24"><path d="M12 3l2.6 5.4 5.9.8-4.3 4.1 1 5.8L12 16.4 6.8 19.1l1-5.8L3.5 9.2l5.9-.8z"/></svg></span>${c.review_requested_at ? "Asked ✓" : "Review"}</button></div>
   ${GROUPS.map(([g, fs], gi) => `<details class="grp" ${gi < 2 ? "open" : ""}><summary>${g}</summary><div class="grid2">${fs.map(f => field(f, c)).join("")}</div></details>`).join("")}
   <details class="grp"><summary>Timeline <span class="cnt">${items.length}</span></summary>
   <div class="tladd"><div class="grid2"><div><label for="tlT">Type</label><select id="tlT"><option>Call</option><option>Text</option><option>Email</option><option>Met in person</option><option>Quote sent</option><option>Note</option></select></div><div><label for="tlD">Date</label><input id="tlD" type="date" value="${today()}"></div></div><label for="tlX">What happened</label><textarea id="tlX" style="min-height:60px"></textarea><button class="btn ghost wide" id="tlAdd">Add to timeline</button></div>
@@ -167,6 +167,7 @@ function openClient(c) {
   $("#sheetBd").oninput = e => { const k = e.target.dataset.k; if (k) { draft[k] = e.target.value; dirty = true } };
   $("#sheetBd").onclick = null;
   $("#closeS").onclick = closeSheet; $("#saveS").onclick = saveClient;
+  if ($("#mailBtn")) $("#mailBtn").onclick = () => composeSheet(c);
   $("#tplBtn").onclick = () => tplSheet(c); $("#agBtn").onclick = () => agreementSheet(c); $("#revBtn").onclick = () => reviewSheet(c);
   $("#tlAdd").onclick = async () => { const t = $("#tlX").value.trim(); if (!t) return; const b = $("#tlAdd"); b.disabled = true; const { error } = await sb.from("timeline").insert({ client_id: c.id, happened_on: $("#tlD").value || today(), kind: $("#tlT").value, body: t }); b.disabled = false; if (error) { toast("Couldn't add: " + error.message); return } $("#tlX").value = ""; toast("Added to timeline"); await loadAll() };
   $("#delC").onclick = () => { const b = $("#delC"); if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = "Tap again to delete permanently"; return } sb.from("clients").delete().eq("id", c.id).then(({ error }) => { if (error) toast(error.message); else { $("#sheet").classList.remove("on"); openId = null; toast("Client deleted"); loadAll() } }) };
@@ -362,13 +363,31 @@ const TPL = [
   { id: "bday", t: "Birthday", s: c => `Happy birthday, ${first(c)}`, b: c => `Happy birthday ${first(c)}! Hope it's a great one.` },
 ];
 const smsHref = (c, body) => `sms:${digits(c.phone)}&body=${encodeURIComponent(body)}`;
-const mailHref = (c, sub, body, bcc) => `mailto:${String(c.email || "").replace(/[^\w.@+-]/g, "")}?${bcc ? "bcc=" + String(bcc).replace(/[^\w.@+-]/g, "") + "&" : ""}subject=${encodeURIComponent(sub)}&body=${encodeURIComponent(body)}`;
 async function logSent(c, title, how) { await sb.from("timeline").insert({ client_id: c.id, kind: how, body: `${title} (${how.toLowerCase()} template)` }); loadAll() }
 async function sendMail(c, subject, text, review) {
   const { data, error } = await sb.functions.invoke("send-email", { body: { client_id: c.id, subject, text, review: !!review } });
   if (error) return error.message || "network error";
   if (data?.error) return { gmail_not_configured: "Gmail isn't connected yet", client_has_no_email: "This client has no email saved", no_trustpilot_address: "Add your Trustpilot address in Settings", send_failed: "Gmail refused it: " + (data.detail || "") }[data.error] || data.error;
   return null;
+}
+function composeSheet(c) {
+  $("#sheetBd").innerHTML = `<div class="row sbar"><button class="tbtn" id="cBack">‹ ${esc(first(c))}</button><span style="flex:1"></span></div>
+  <h1 style="margin:14px 0 4px">Email ${esc(first(c))}</h1><p class="small muted" style="margin:0 0 12px">To ${esc(c.email)} · sends from alexander@aatimetrading.com with your signature and is logged on the timeline.</p>
+  <label for="cSub">Subject</label><input id="cSub" type="text" value="${esc((c.watch_name || c.watch_requested) ? "Your " + (c.watch_name || c.watch_requested) : "A&A Time Trading")}">
+  <label for="cTxt">Message</label><textarea class="tb" id="cTxt" rows="8">${esc(`Hi ${first(c)},\n\n`)}</textarea>
+  <button class="btn wide" id="cSend">Send email</button>`;
+  $("#sheet").classList.add("on"); $("#sheetBd").scrollTop = 0; $("#sheetBd").oninput = null; $("#sheetBd").onclick = null;
+  $("#cBack").onclick = () => openClient(byId(c.id) || c);
+  const t = $("#cTxt"); t.focus(); t.setSelectionRange(t.value.length, t.value.length);
+  $("#cSend").onclick = async () => {
+    const sub = $("#cSub").value.trim(), txt = t.value.trim(), b = $("#cSend");
+    if (!sub || !txt) { toast("Add a subject and a message"); return }
+    b.disabled = true; b.textContent = "Sending…";
+    const err = await sendMail(c, sub, txt, false); b.disabled = false;
+    if (err) { b.textContent = "Send email"; toast("Couldn't send: " + err); return }
+    b.textContent = "Sent ✓"; toast(`✓ Emailed ${first(c)} from alexander@aatimetrading.com`);
+    await sb.from("timeline").insert({ client_id: c.id, kind: "Email", body: `Emailed: ${sub}` }); await loadAll(); openClient(byId(c.id) || c);
+  };
 }
 let tplSeq = 0;
 function sendBtns(c, tp) {

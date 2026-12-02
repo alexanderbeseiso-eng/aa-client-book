@@ -1,5 +1,5 @@
 // Caches the app shell so the card and QR open instantly, even offline.
-const V = "aa-v18";
+const V = "aa-v19";
 const SHELL = ["./", "index.html", "styles.css", "app.js", "config.js", "manifest.webmanifest",
   "vendor/qrcode.min.js", "vendor/supabase.js", "img/me.jpg", "alexander-beseiso.vcf", "img/logo-cream.png", "img/logo-green.png",
   "icons/icon-192.png", "icons/apple-touch-icon.png"];

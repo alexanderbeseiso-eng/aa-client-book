@@ -15,7 +15,14 @@ const json = (b: unknown, status = 200) =>
 
 const Q = `query($a:String){customers(first:100,after:$a,sortKey:CREATED_AT,reverse:true){
   pageInfo{hasNextPage endCursor}
-  nodes{id displayName defaultEmailAddress{emailAddress marketingState} numberOfOrders amountSpent{amount} tags createdAt}}}`;
+  nodes{id displayName defaultEmailAddress{emailAddress marketingState} defaultPhoneNumber{phoneNumber} numberOfOrders amountSpent{amount} tags createdAt
+  metafields(first:20,namespace:"custom"){nodes{key value}}}}}`;
+
+// Website sourcing requests come in through Shopify Forms (customers tagged "sourcing-request").
+// Requests from this date on are added to the client book as New Leads, once each.
+const LEADS_SINCE = "2026-11-29T00:00:00Z";
+const fmtPhone = (p: string) => { const d = (p || "").replace(/\D/g, ""); const n = d.length === 11 && d[0] === "1" ? d.slice(1) : d; return n.length === 10 ? `(${n.slice(0, 3)}) ${n.slice(3, 6)}-${n.slice(6)}` : (p || ""); };
+type Lead = { sid: string; email: string; phone: string; created: string; mf: Record<string, string> };
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
@@ -50,6 +57,7 @@ Deno.serve(async (req) => {
   if (!token) return json({ error: "shopify_auth_" + (tj?.error || tr.status), detail: tj?.error_description }, 200);
 
   const rows: Record<string, unknown>[] = [];
+  const leads: Lead[] = [];
   let after: string | null = null;
   for (let i = 0; i < 50; i++) {
     const r = await fetch(`https://${store}/admin/api/2025-07/graphql.json`, {
@@ -73,6 +81,11 @@ Deno.serve(async (req) => {
         created_at: n.createdAt,
         synced_at: new Date().toISOString(),
       });
+      if ((n.tags ?? []).includes("sourcing-request") && n.createdAt >= LEADS_SINCE && n.defaultEmailAddress?.emailAddress) {
+        const mf: Record<string, string> = {};
+        for (const m of n.metafields?.nodes ?? []) mf[m.key] = String(m.value ?? "").trim();
+        leads.push({ sid: n.id, email: n.defaultEmailAddress.emailAddress.trim(), phone: n.defaultPhoneNumber?.phoneNumber ?? "", created: n.createdAt, mf });
+      }
     }
     if (!c.pageInfo.hasNextPage) break;
     after = c.pageInfo.endCursor;
@@ -81,5 +94,34 @@ Deno.serve(async (req) => {
     const { error } = await admin.from("shopify_customers").upsert(rows.slice(i, i + 500));
     if (error) return json({ error: "db_" + error.message }, 200);
   }
-  return json({ synced: rows.length });
+
+  // Add new website sourcing requests to the client book (skip anyone already there or already imported once).
+  let added = 0;
+  if (leads.length) {
+    const { data: st } = await admin.from("app_settings").select("value").eq("key", "imported_leads").maybeSingle();
+    let done: string[] = [];
+    try { done = Array.isArray(st?.value) ? st!.value : JSON.parse(st?.value || "[]"); } catch { done = []; }
+    const seen = new Set(done);
+    for (const l of leads.sort((a, b) => a.created.localeCompare(b.created))) {
+      if (seen.has(l.sid)) continue;
+      const { data: ex } = await admin.from("clients").select("id").ilike("email", l.email).limit(1);
+      const mf = l.mf, watch = mf["watch_or_reference_"] || "", extra = mf["anything_else_youd_like_us_to_know"] || "";
+      const body = [`Website sourcing request: ${watch || "(no watch given)"}`, mf.budget && `Budget: ${mf.budget}`, mf.timeline && `Timeline: ${mf.timeline}`, mf.set_includes && `Box & papers: ${mf.set_includes}`, extra && `Notes: ${extra}`].filter(Boolean).join("\n");
+      let id = ex?.[0]?.id as string | undefined;
+      if (!id) {
+        const full = (mf.full_name || "").trim(), [first, ...rest] = full.split(/\s+/);
+        const { data: ins, error } = await admin.from("clients").insert({
+          first_name: first || l.email.split("@")[0], last_name: rest.join(" "), email: l.email, phone: fmtPhone(l.phone),
+          watch_requested: watch, budget: mf.budget || "", set_includes: mf.set_includes || "", status: "New Lead", owner: "Alexander",
+          source: "Website form", notes: [mf.timeline && `Timeline: ${mf.timeline}`, extra].filter(Boolean).join("\n"), created_at: l.created,
+        }).select("id").single();
+        if (error) continue;
+        id = ins.id; added++;
+      }
+      await admin.from("timeline").insert({ client_id: id, kind: "Website", body, happened_on: l.created.slice(0, 10) });
+      seen.add(l.sid);
+    }
+    await admin.from("app_settings").upsert({ key: "imported_leads", value: JSON.stringify([...seen]), updated_at: new Date().toISOString() });
+  }
+  return json({ synced: rows.length, new_leads: added });
 });

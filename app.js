@@ -364,15 +364,30 @@ const TPL = [
 const smsHref = (c, body) => `sms:${digits(c.phone)}&body=${encodeURIComponent(body)}`;
 const mailHref = (c, sub, body, bcc) => `mailto:${String(c.email || "").replace(/[^\w.@+-]/g, "")}?${bcc ? "bcc=" + String(bcc).replace(/[^\w.@+-]/g, "") + "&" : ""}subject=${encodeURIComponent(sub)}&body=${encodeURIComponent(body)}`;
 async function logSent(c, title, how) { await sb.from("timeline").insert({ client_id: c.id, kind: how, body: `${title} (${how.toLowerCase()} template)` }); loadAll() }
-function sendBtns(c, tp) {
-  const b = tp.b(c);
-  return `<div class="tsend">${c.phone ? `<a class="btn ghost" data-log="${esc(tp.t)}" data-how="Text" href="${esc(smsHref(c, b))}">Text</a>` : ""}${c.email ? `<a class="btn ghost" data-log="${esc(tp.t)}" data-how="Email" href="${esc(mailHref(c, tp.s(c), b))}">Email</a>` : ""}${!c.phone && !c.email ? '<span class="small muted">Add a phone or email to send.</span>' : ""}</div>`;
+async function sendMail(c, subject, text, review) {
+  const { data, error } = await sb.functions.invoke("send-email", { body: { client_id: c.id, subject, text, review: !!review } });
+  if (error) return error.message || "network error";
+  if (data?.error) return { gmail_not_configured: "Gmail isn't connected yet", client_has_no_email: "This client has no email saved", no_trustpilot_address: "Add your Trustpilot address in Settings", send_failed: "Gmail refused it: " + (data.detail || "") }[data.error] || data.error;
+  return null;
 }
-function bindLog(c) { $$("#sheetBd [data-log]").forEach(a => a.addEventListener("click", () => setTimeout(() => logSent(c, a.dataset.log, a.dataset.how), 300))) }
+let tplSeq = 0;
+function sendBtns(c, tp) {
+  const id = "tx" + (++tplSeq);
+  return `<textarea class="tb" id="${id}" data-tsub="${esc(tp.s(c))}" data-ttitle="${esc(tp.t)}" rows="4">${esc(tp.b(c))}</textarea><div class="tsend">${c.phone ? `<button type="button" class="btn ghost" data-sms="${id}">Text</button>` : ""}${c.email ? `<button type="button" class="btn ghost" data-mail="${id}">Send email</button>` : ""}${!c.phone && !c.email ? '<span class="small muted">Add a phone or email to send.</span>' : ""}</div>`;
+}
+function bindLog(c) {
+  $$("#sheetBd [data-sms]").forEach(b => b.onclick = () => { const t = $("#" + b.dataset.sms); location.href = smsHref(c, t.value); setTimeout(() => logSent(c, t.dataset.ttitle, "Text"), 400) });
+  $$("#sheetBd [data-mail]").forEach(b => b.onclick = async () => {
+    const t = $("#" + b.dataset.mail); b.disabled = true; const old = b.textContent; b.textContent = "Sending…";
+    const err = await sendMail(c, t.dataset.tsub, t.value, false); b.disabled = false;
+    if (err) { b.textContent = old; toast("Couldn't send: " + err); return }
+    b.textContent = "Sent ✓"; toast(`✓ Emailed ${first(c)} from alexander@aatimetrading.com`); logSent(c, t.dataset.ttitle, "Email");
+  });
+}
 function tplSheet(c) {
   $("#sheetBd").innerHTML = `<div class="row sbar"><button class="tbtn" id="tBack">‹ ${esc(first(c))}</button><span style="flex:1"></span></div>
-  <h1 style="margin:14px 0 4px">Templates</h1><p class="small muted" style="margin:0 0 12px">Tap Text or Email to open it ready to send. It's logged on ${esc(first(c))}'s timeline.</p>
-  <div class="tpls">${TPL.map(tp => `<details class="grp tpl"><summary>${esc(tp.t)}</summary><p class="tb">${esc(tp.b(c))}</p>${sendBtns(c, tp)}</details>`).join("")}</div>`;
+  <h1 style="margin:14px 0 4px">Templates</h1><p class="small muted" style="margin:0 0 12px">Edit if you like. Email sends straight from alexander@aatimetrading.com; Text opens Messages. Both are logged on ${esc(first(c))}'s timeline.</p>
+  <div class="tpls">${TPL.map(tp => `<details class="grp tpl"><summary>${esc(tp.t)}</summary>${sendBtns(c, tp)}</details>`).join("")}</div>`;
   $("#sheet").classList.add("on"); $("#sheetBd").scrollTop = 0; $("#sheetBd").oninput = null; $("#sheetBd").onclick = null;
   $("#tBack").onclick = () => openClient(byId(c.id) || c); bindLog(c);
 }
@@ -381,18 +396,19 @@ function reviewSheet(c, auto) {
   const sms = `Hi ${first(c)}, thank you again for trusting us with your ${watchOf(c)}! If you have a minute, an honest review would mean a lot to us: ${REVIEW_URL}`;
   $("#sheetBd").innerHTML = `<div class="row sbar"><button class="tbtn" id="rClose">${auto ? "Not now" : "‹ Back"}</button><span style="flex:1"></span></div>
   <div class="chead"><span class="av big a1">★</span><h1>${auto ? `${esc(first(c))} bought!` : "Ask for a review"}</h1><p class="cw">${auto ? "Send a Trustpilot review request now?" : esc(name(c))}${c.review_requested_at ? `<br><span>Last asked ${esc(ago(Date.parse(c.review_requested_at)).toLowerCase())}</span>` : ""}</p></div>
-  ${c.email && bcc ? `<a class="btn wide" id="rMail" href="${esc(mailHref(c, "Thank you from A&A Time Trading", msg, bcc))}">Send Trustpilot invite (email)</a><p class="small muted" style="margin:6px 2px 0">Opens an email to ${esc(c.email)} with your Trustpilot invite address in BCC. Trustpilot then emails them an official review invitation.</p>` : `<p class="small muted">${!c.email ? "Add an email to send the official Trustpilot invite." : "Add your Trustpilot invite address in Settings (Card tab) to send official invites."}</p>`}
+  ${c.email && bcc ? `<label for="rTxt">Email to ${esc(c.email)}</label><textarea class="tb" id="rTxt" rows="5">${esc(msg)}</textarea><button class="btn wide" id="rMail">Send Trustpilot invite</button><p class="small muted" style="margin:6px 2px 0">Sends from alexander@aatimetrading.com with your Trustpilot invite address in BCC. Trustpilot then emails ${esc(first(c))} an official review invitation.</p>` : `<p class="small muted">${!c.email ? "Add an email to send the official Trustpilot invite." : "Add your Trustpilot invite address in Settings (Card tab) to send official invites."}</p>`}
   ${c.phone ? `<a class="btn ghost wide" id="rSms" href="${esc(smsHref(c, sms))}">Text the review link</a>` : ""}
   <p class="small muted" style="margin:14px 2px 0">Trustpilot's rules: ask every customer the same way, and never offer anything in return for a review.</p>`;
   $("#sheet").classList.add("on"); $("#sheetBd").scrollTop = 0; $("#sheetBd").oninput = null; $("#sheetBd").onclick = null;
   $("#rClose").onclick = () => { if (auto) $("#sheet").classList.remove("on"); else openClient(byId(c.id) || c) };
-  const mark = how => setTimeout(async () => { await sb.from("clients").update({ review_requested_at: new Date().toISOString() }).eq("id", c.id); await sb.from("timeline").insert({ client_id: c.id, kind: how, body: "Review requested (Trustpilot)" }); toast("✓ Review request logged"); $("#sheet").classList.remove("on"); loadAll() }, 400);
-  $("#rMail") && ($("#rMail").onclick = () => mark("Email")); $("#rSms") && ($("#rSms").onclick = () => mark("Text"));
+  const mark = (how, delay = 400) => setTimeout(async () => { await sb.from("clients").update({ review_requested_at: new Date().toISOString() }).eq("id", c.id); await sb.from("timeline").insert({ client_id: c.id, kind: how, body: "Review requested (Trustpilot)" }); toast(how === "Email" ? `✓ Trustpilot invite sent to ${first(c)}` : "✓ Review request logged"); $("#sheet").classList.remove("on"); loadAll() }, delay);
+  if ($("#rMail")) $("#rMail").onclick = async () => { const b = $("#rMail"); b.disabled = true; b.textContent = "Sending…"; const err = await sendMail(c, "Thank you from A&A Time Trading", $("#rTxt").value, true); b.disabled = false; if (err) { b.textContent = "Send Trustpilot invite"; toast("Couldn't send: " + err); return } b.textContent = "Sent ✓"; mark("Email", 0) };
+  if ($("#rSms")) $("#rSms").onclick = () => mark("Text");
 }
 function stepPrompt(c, step) {
   const box = $("#stepPrompt"); if (!box) return; const tp = step && TPL.find(t => t.step === step);
   if (!tp || (!c.phone && !c.email)) { box.innerHTML = ""; return }
-  box.innerHTML = `<div class="sprompt"><b>Send ${esc(first(c))} an update?</b><p class="tb">${esc(tp.b(c))}</p>${sendBtns(c, tp)}</div>`; bindLog(c);
+  box.innerHTML = `<div class="sprompt"><b>Send ${esc(first(c))} an update?</b>${sendBtns(c, tp)}</div>`; bindLog(c);
 }
 function bdayNext(t) {
   const s = String(t || "").trim(); if (!s) return null; const y = new Date().getFullYear(); let m, d;

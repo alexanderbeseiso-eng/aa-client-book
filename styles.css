@@ -496,3 +496,4 @@ details.tpl[open]{padding-bottom:12px}
 a.btn{display:inline-flex}
 .acts{grid-template-columns:repeat(3,1fr);gap:8px}.act{font-size:12px}
 #agKind{grid-template-columns:1fr 1fr}
+.tb{width:100%;display:block;min-height:96px;resize:vertical;border:0;box-shadow:none}

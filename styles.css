@@ -497,3 +497,5 @@ a.btn{display:inline-flex}
 .acts{grid-template-columns:repeat(3,1fr);gap:8px}.act{font-size:12px}
 #agKind{grid-template-columns:1fr 1fr}
 .tb{width:100%;display:block;min-height:96px;resize:vertical;border:0;box-shadow:none}
+
+.sc-img .tag.k{left:auto;right:10px}.sc-img .tag.k.consigned{background:rgba(201,185,143,.95);color:#3A2E10}

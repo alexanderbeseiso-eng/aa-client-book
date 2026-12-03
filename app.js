@@ -88,15 +88,15 @@ async function loadAll() {
   clients = c.data; tl = new Map(); (t.data || []).forEach(x => { if (!tl.has(x.client_id)) tl.set(x.client_id, []); tl.get(x.client_id).push(x) });
   settings = Object.fromEntries((st.data || []).map(x => [x.key, x.value]));
   shopList = s.data || []; shop = new Map(shopList.filter(x => x.email).map(x => [x.email.toLowerCase(), x]));
-  banner(""); saveCache(); renderAll(); if (openId) refreshOpen(); loadSourcing();
+  banner(""); saveCache(); renderAll(); if (openId) refreshOpen(); loadSourcing(); loadStock();
 }
 let reloadT;
-function subscribe() { sb.channel("book").on("postgres_changes", { event: "*", schema: "public", table: "clients" }, () => { clearTimeout(reloadT); reloadT = setTimeout(loadAll, 400) }).on("postgres_changes", { event: "*", schema: "public", table: "sourcing" }, () => loadSourcing()).on("postgres_changes", { event: "*", schema: "public", table: "timeline" }, () => { clearTimeout(reloadT); reloadT = setTimeout(loadAll, 400) }).subscribe() }
+function subscribe() { sb.channel("book").on("postgres_changes", { event: "*", schema: "public", table: "clients" }, () => { clearTimeout(reloadT); reloadT = setTimeout(loadAll, 400) }).on("postgres_changes", { event: "*", schema: "public", table: "sourcing" }, () => loadSourcing()).on("postgres_changes", { event: "*", schema: "public", table: "stock" }, () => loadStock()).on("postgres_changes", { event: "*", schema: "public", table: "timeline" }, () => { clearTimeout(reloadT); reloadT = setTimeout(loadAll, 400) }).subscribe() }
 addEventListener("online", loadAll);
 document.addEventListener("visibilitychange", () => { if (!document.hidden && me) loadAll() });
 
 /* ---------- render ---------- */
-function renderAll() { renderBoard(); renderList(); if (typeof renderSource === "function") renderSource(); renderShopExtra(); renderProfile(); renderToday(); renderSettings(); $("#fcount").textContent = clients.filter(needsFollow).length }
+function renderAll() { renderBoard(); renderList(); if (typeof renderSource === "function") renderSource(); if (typeof renderStock === "function") renderStock(); renderShopExtra(); renderProfile(); renderToday(); renderSettings(); $("#fcount").textContent = clients.filter(needsFollow).length }
 function filtered() { const o = $("#ownF").value; return clients.filter(c => (!o || c.owner === o) && (!onlyFollow || needsFollow(c))) }
 function card(c) { const v = value(c), f = needsFollow(c); return `<div class="cc" draggable="true" data-id="${c.id}"><div class="n">${esc(name(c))}</div><div class="w">${esc(c.watch_name ? [c.watch_name, c.reference].filter(Boolean).join(" · ") : (c.watch_requested || "No watch named"))}</div><div class="m"><button class="chip st" data-move="${c.id}">${esc(c.status)} ▾</button>${v.v ? `<span class="chip s">${money(v.v)}${v.est ? " est" : ""}</span>` : ""}${f ? '<span class="chip f">Follow up</span>' : ""}<span class="chip">${esc(c.owner)}</span>${mailChip(c)}</div></div>` }
 function renderBoard() {
@@ -241,7 +241,7 @@ $("#exportBtn").onclick = () => {
 };
 
 /* ---------- routing, stacked tables, offline ---------- */
-function route() { const v = (location.hash || "#card").slice(1); const alias = { email: "clients", profile: "card" }; if (v === "email") { mailMode = "sub"; $$("#mailF button").forEach(x => x.classList.toggle("on", x.dataset.m === "sub")); renderList(); renderShopExtra() } cur = alias[v] || (["card", "pipeline", "source", "clients"].includes(v) ? v : "card"); $$(".view").forEach(x => x.classList.toggle("on", x.id === "v-" + cur)); $$("#tabs a").forEach(a => a.classList.toggle("on", a.dataset.v === cur)); if (!dirty) { $("#sheet").classList.remove("on"); openId = null } scrollTo(0, 0) }
+function route() { const v = (location.hash || "#card").slice(1); const alias = { email: "clients", profile: "card" }; if (v === "email") { mailMode = "sub"; $$("#mailF button").forEach(x => x.classList.toggle("on", x.dataset.m === "sub")); renderList(); renderShopExtra() } cur = alias[v] || (["card", "pipeline", "source", "stock", "clients"].includes(v) ? v : "card"); $$(".view").forEach(x => x.classList.toggle("on", x.id === "v-" + cur)); $$("#tabs a").forEach(a => a.classList.toggle("on", a.dataset.v === cur)); if (!dirty) { $("#sheet").classList.remove("on"); openId = null } scrollTo(0, 0) }
 addEventListener("hashchange", route); route();
 new MutationObserver(() => { for (const c of document.querySelectorAll(".stack td:not([data-l])")) { let i = 0, p = c; while (p = p.previousElementSibling) i += p.colSpan; c.dataset.l = c.closest("table").rows[0].cells[i]?.textContent || "" } }).observe(document.body, { childList: true, subtree: true });
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").then(r => r.update()).catch(() => { });
@@ -331,6 +331,162 @@ function openSource(c) {
 function shrink(f) { return new Promise(res => { const img = new Image(); img.onload = () => { const m = 1600, k = Math.min(1, m / Math.max(img.width, img.height)), cv = document.createElement("canvas"); cv.width = img.width * k; cv.height = img.height * k; cv.getContext("2d").drawImage(img, 0, 0, cv.width, cv.height); cv.toBlob(b => res(b || f), "image/jpeg", .85); URL.revokeObjectURL(img.src) }; img.onerror = () => res(f); img.src = URL.createObjectURL(f) }) }
 $("#sgrid").addEventListener("click", e => { const c = e.target.closest("[data-sid]"); if (c) openSource(clients.find(x => x.id === c.dataset.sid)) });
 ["#sq", "#sOwn"].forEach(s => $(s).addEventListener("input", renderSource));
+
+/* ---------- Stock: watches we own or hold on consignment ---------- */
+let stock = [];
+const SSTAGES = ["Intake", "Listed", "Pending", "Sold", "Paid out"];
+const SITES = [["website", "Website"], ["chrono24", "Chrono24"], ["ebay", "eBay"], ["grailzee", "Grailzee"], ["instagram", "Instagram"]];
+let stockF = "active";
+const stagesFor = w => w.kind === "consigned" ? SSTAGES : SSTAGES.slice(0, 4);
+const isDone = w => w.status === "Returned" || (w.kind === "consigned" ? w.status === "Paid out" : w.status === "Sold");
+const cById = id => clients.find(x => x.id === id);
+function econ(w) {
+  const p = num(w.sold_price) || num(w.price);
+  if (w.kind === "consigned") { const fee = p * (num(w.commission_pct) || 10) / 100; return { p, ours: fee, payout: p - fee } }
+  const cost = num(w.cost); return { p, ours: p && cost ? p - cost : 0, cost };
+}
+function termInfo(w) {
+  if (w.kind !== "consigned" || !w.term_start || ["Sold", "Paid out", "Returned"].includes(w.status)) return "";
+  const start = Date.parse(w.term_start + "T12:00:00"), days = num(w.term_days) || 60, left = Math.ceil((start + days * 864e5 - Date.now()) / 864e5);
+  return left < 0 ? `Term ended ${-left}d ago` : `${left} of ${days} days left`;
+}
+async function loadStock() {
+  const { data, error } = await sb.from("stock").select("*").order("created_at", { ascending: false });
+  if (error) return;
+  stock = data;
+  const need = data.filter(r => r.photo_path && !photoUrls.has(r.photo_path)).map(r => r.photo_path);
+  if (need.length) { const { data: urls } = await sb.storage.from("watch-photos").createSignedUrls(need, 3600); (urls || []).forEach(u => u.signedUrl && photoUrls.set(u.path, u.signedUrl)) }
+  renderStock();
+}
+function stockRows() {
+  const q = ($("#kq").value || "").toLowerCase().trim();
+  return stock.filter(w => (stockF === "active" ? !isDone(w) : stockF === "owned" ? w.kind === "owned" && !isDone(w) : stockF === "consigned" ? w.kind === "consigned" && !isDone(w) : isDone(w))
+    && (!q || [w.brand_model, w.reference, w.serial, cById(w.consignor_id) && name(cById(w.consignor_id)), cById(w.buyer_id) && name(cById(w.buyer_id))].join(" ").toLowerCase().includes(q)));
+}
+function renderStock() {
+  if (!$("#kgrid")) return;
+  const rows = stockRows(), live = stock.filter(w => !isDone(w));
+  const val = live.reduce((a, w) => a + (num(w.price) || 0), 0), ours = live.reduce((a, w) => a + econ(w).ours, 0);
+  $("#kTot").innerHTML = live.length ? `${live.length} for sale · <b class="s">${money(val)}</b> listed · <b class="s">${money(ours)}</b> to us` : "";
+  $("#kgrid").innerHTML = rows.length ? rows.map(w => {
+    const st = stagesFor(w), i = Math.max(0, st.indexOf(w.status)), done = w.status === "Returned" ? 0 : i + 1, e = econ(w), cons = cById(w.consignor_id), ti = termInfo(w);
+    const img = cardImg(w, { watch_requested: w.brand_model }, w.reference);
+    const who = w.kind === "consigned" ? `Consigned${cons ? " · " + name(cons) : ""}` : "Our stock";
+    const sites = SITES.filter(([k]) => w.listings?.[k]).map(([, l]) => l).join(", ");
+    return `<div class="sc" data-kid="${w.id}"><div class="sc-img">${img}${w.reference ? `<span class="tag">${esc(w.reference)}</span>` : ""}<span class="tag k ${w.kind}">${w.kind === "consigned" ? "Consignment" : "Owned"}</span></div><div class="sc-b"><div class="who">${esc(who)}${w.price ? ` · <span class="s">${money(w.price)}</span>` : ""}</div><div class="what">${esc(w.brand_model || "Untitled watch")}</div><div class="stp${isDone(w) ? " ok" : ""}">${esc(w.status === "Returned" ? "Returned to consignor" : `${w.status}${sites && ["Listed", "Pending"].includes(w.status) ? " · " + sites : ""}`)}</div><div class="prog"><i style="width:${done / st.length * 100}%"></i></div><div class="small muted">${e.ours ? (w.kind === "consigned" ? "Commission " : "Profit ") + `<span class="s">${money(e.ours)}</span>` : (w.kind === "owned" ? "Add cost to see profit" : "Add a price")}${ti ? " · " + esc(ti) : ""}</div></div></div>`;
+  }).join("") : `<div class="empty">${stock.length ? "Nothing here with these filters." : "No watches yet. Tap + to add one you own or one you've taken on consignment."}</div>`;
+}
+function openStock(w) {
+  const isNew = !w; w = w || { kind: "owned", status: "Intake", status_dates: {}, listings: {}, commission_pct: 10, term_days: 60, contract_status: "Not sent" };
+  const d = JSON.parse(JSON.stringify(w)); d.listings = d.listings || {}; d.status_dates = d.status_dates || {};
+  const opts = (sel) => `<option value="">— none —</option>` + [...clients].sort((a, b) => name(a).localeCompare(name(b))).map(c => `<option value="${c.id}" ${c.id === sel ? "selected" : ""}>${esc(name(c))}${c.email ? " · " + esc(c.email) : ""}</option>`).join("");
+  const draw = () => {
+    const st = stagesFor(d), e = econ(d);
+    $("#sheetBd").innerHTML = `<div class="row sbar"><button class="tbtn" id="kClose">Close</button><span style="flex:1"></span><button class="btn pill" id="kSave">Save</button></div>
+    <h1 style="margin:14px 0 2px">${esc(d.brand_model || (isNew ? "Add a watch" : "Untitled watch"))}</h1><p class="muted" style="margin:0">${d.kind === "consigned" ? "Consignment" : "Our stock"}${d.reference ? " · ref. " + esc(d.reference) : ""}</p>
+    ${isNew ? "" : `<div class="shero"><div class="sc-img">${cardImg(d, { watch_requested: d.brand_model }, d.reference)}</div></div>
+    <details class="amenu"><summary class="btn ghost wide">${d.photo_path || d.image_url ? "Change photo" : "Add photo"}</summary><div class="amenu-b"><label class="mi">Upload a photo<input type="file" accept="image/*" id="kPhoto" hidden></label><div class="mi micol"><span>Paste an image link</span><div class="row"><input id="kImg" type="url" inputmode="url" placeholder="https://…" value="${esc(d.image_url || "")}" style="flex:1"></div></div></div></details><span class="small muted" id="kPhotoMsg"></span>`}
+    <div class="segc" id="kKind" style="grid-template-columns:1fr 1fr;margin-top:14px"><button data-k="owned" class="${d.kind === "owned" ? "on" : ""}">We own it</button><button data-k="consigned" class="${d.kind === "consigned" ? "on" : ""}">Consignment</button></div>
+    <div class="sec"><h3>Status</h3><div class="steps">${st.map(s => `<label><input type="radio" name="kst" value="${s}" ${d.status === s ? "checked" : ""}>${esc(s)}<span class="when">${esc((d.status_dates[s] || "").slice(0, 10))}</span></label>`).join("")}${d.kind === "consigned" ? `<label><input type="radio" name="kst" value="Returned" ${d.status === "Returned" ? "checked" : ""}>Returned to consignor<span class="when">${esc((d.status_dates.Returned || "").slice(0, 10))}</span></label>` : ""}</div></div>
+    <div class="sec"><h3>Watch</h3><div class="grid2">
+      <div style="grid-column:1/-1"><label for="k_brand_model">Brand & model</label><input id="k_brand_model" data-f="brand_model" value="${esc(d.brand_model || "")}" placeholder="Rolex Submariner Date"></div>
+      <div><label for="k_reference">Reference</label><input id="k_reference" data-f="reference" value="${esc(d.reference || "")}" placeholder="126610LN"></div>
+      <div><label for="k_serial">Serial</label><input id="k_serial" data-f="serial" value="${esc(d.serial || "")}"></div>
+      <div><label for="k_year">Year / card date</label><input id="k_year" data-f="year" value="${esc(d.year || "")}"></div>
+      <div><label for="k_set">Box & papers</label><input id="k_set" data-f="set_includes" value="${esc(d.set_includes || "")}" placeholder="Full set"></div>
+    </div><label for="k_cond">Condition</label><textarea id="k_cond" data-f="condition" rows="2">${esc(d.condition || "")}</textarea></div>
+    <div class="sec"><h3>Money</h3><div class="grid2">
+      <div><label for="k_price">Asking price ($)</label><input id="k_price" data-f="price" data-n type="number" inputmode="decimal" class="s" value="${esc(d.price ?? "")}"></div>
+      ${d.kind === "owned" ? `<div><label for="k_cost">Our cost ($)</label><input id="k_cost" data-f="cost" data-n type="number" inputmode="decimal" class="s" value="${esc(d.cost ?? "")}"></div>` : `<div><label for="k_pct">Commission (%)</label><input id="k_pct" data-f="commission_pct" data-n type="number" inputmode="decimal" value="${esc(d.commission_pct ?? 10)}"></div>`}
+    </div><p class="small" id="kMoney" style="margin:8px 0 0"></p></div>
+    ${d.kind === "consigned" ? `<div class="sec"><h3>Consignor & contract</h3><label for="k_cons">Consignor</label><select id="k_cons" data-f="consignor_id">${opts(d.consignor_id)}</select>
+      <div class="grid2"><div><label for="k_av">Agreed value ($)</label><input id="k_av" data-f="agreed_value" data-n type="number" inputmode="decimal" value="${esc(d.agreed_value ?? "")}"></div>
+      <div><label for="k_ts">Received on (term starts)</label><input id="k_ts" data-f="term_start" type="date" value="${esc(d.term_start || "")}"></div>
+      <div><label for="k_td">Term (days)</label><input id="k_td" data-f="term_days" data-n type="number" value="${esc(d.term_days ?? 60)}"></div>
+      <div><label for="k_cs">Contract</label><select id="k_cs" data-f="contract_status">${["Not sent", "Sent", "Signed"].map(s => `<option ${d.contract_status === s ? "selected" : ""}>${s}</option>`).join("")}</select></div></div>
+      <p class="small muted" style="margin:6px 0 0">${esc(termInfo(d) || "Set the date you received the watch to start the 60-day countdown.")}</p></div>` : ""}
+    <div class="sec"><h3>Where it's listed</h3>${SITES.map(([k, l]) => `<div class="row" style="align-items:center;gap:8px;margin:6px 0"><label style="min-width:104px;margin:0;display:flex;gap:6px;align-items:center"><input type="checkbox" data-site="${k}" ${d.listings[k] ? "checked" : ""}>${l}</label><input type="url" inputmode="url" data-siteurl="${k}" placeholder="Listing link (optional)" value="${esc(typeof d.listings[k] === "string" ? d.listings[k] : "")}" style="flex:1">${typeof d.listings[k] === "string" && safeUrl(d.listings[k]) ? `<a class="btn ghost" href="${esc(safeUrl(d.listings[k]))}" target="_blank" rel="noopener">Open</a>` : ""}</div>`).join("")}</div>
+    <div class="sec"><h3>Sale</h3>${d.buyer_id || d.status === "Sold" || d.status === "Paid out" ? `<p style="margin:0">Sold${d.sold_price ? " for <b class='s'>" + money(d.sold_price) + "</b>" : ""}${d.sold_on ? " on " + esc(d.sold_on) : ""}${cById(d.buyer_id) ? " to <a href='#' id='kBuyer'>" + esc(name(cById(d.buyer_id))) + "</a>" : ""}.</p>${d.kind === "consigned" ? `<p class="small" style="margin:6px 0 0">Consignor payout: <b class="s">${money(econ(d).payout)}</b>${d.paid_out_on ? " · paid " + esc(d.paid_out_on) : " · due within 3 business days of cleared funds"}</p>` : ""}` : `<p class="small muted" style="margin:0 0 8px">When it sells, record the buyer here. They're marked Bought in Clients and the sale is logged on their timeline${d.kind === "consigned" ? " and the consignor's" : ""}.</p>${isNew ? '<p class="small muted">Save the watch first.</p>' : '<button class="btn wide" id="kSell" type="button">Record sale</button>'}`}</div>
+    <label for="k_notes">Notes</label><textarea id="k_notes" data-f="notes">${esc(d.notes || "")}</textarea>
+    ${isNew ? "" : '<button class="btn ghost wide" id="kDel" style="margin-top:14px;color:var(--bad,#B3261E)">Delete watch</button>'}
+    <p class="small muted" id="kMsg" style="margin-top:12px"></p>`;
+    const showMoney = () => { const e2 = econ(d); $("#kMoney").innerHTML = !e2.p ? '<span class="muted">Add an asking price to see the numbers.</span>' : d.kind === "consigned" ? `Our commission <b class="s">${money(e2.ours)}</b> · consignor gets <b class="s">${money(e2.payout)}</b>` : e2.cost ? `Profit <b class="s">${money(e2.ours)}</b> (${Math.round(e2.ours / e2.p * 100)}%)` : '<span class="muted">Add our cost to see profit.</span>' };
+    showMoney();
+    $("#sheetBd").oninput = e => { const f = e.target.dataset.f; if (f) { d[f] = e.target.dataset.n !== undefined ? (e.target.value === "" ? null : num(e.target.value)) : e.target.value; if (["price", "cost", "commission_pct"].includes(f)) showMoney() } };
+    $("#sheetBd").onclick = null;
+    $$("#kKind button").forEach(b => b.onclick = () => { collect(); d.kind = b.dataset.k; if (!stagesFor(d).includes(d.status) && d.status !== "Returned") d.status = "Sold"; if (d.kind === "owned" && d.status === "Returned") d.status = "Intake"; draw() });
+    $$('[name="kst"]').forEach(r => r.onchange = () => { d.status = r.value; if (!d.status_dates[r.value]) d.status_dates[r.value] = today(); if (r.value === "Paid out" && !d.paid_out_on) d.paid_out_on = today(); collect(); draw() });
+    $("#kClose").onclick = () => $("#sheet").classList.remove("on");
+    $("#kSave").onclick = save;
+    if ($("#kDel")) $("#kDel").onclick = async () => { if (!confirm("Delete this watch from Stock?")) return; const { error } = await sb.from("stock").delete().eq("id", d.id); if (error) { $("#kMsg").textContent = "Couldn't delete: " + error.message; return } if (d.photo_path) sb.storage.from("watch-photos").remove([d.photo_path]); $("#sheet").classList.remove("on"); toast("Deleted"); loadStock() };
+    if ($("#kBuyer")) $("#kBuyer").onclick = e => { e.preventDefault(); openClient(cById(d.buyer_id)) };
+    if ($("#kSell")) $("#kSell").onclick = () => { collect(); sellSheet(d) };
+    if ($("#kPhoto")) $("#kPhoto").onchange = async ev => {
+      const f = ev.target.files[0]; if (!f) return; $("#kPhotoMsg").textContent = "Uploading…";
+      const blob = await shrink(f), path = `stock/${d.id}/${Date.now()}.jpg`;
+      const up = await sb.storage.from("watch-photos").upload(path, blob, { contentType: "image/jpeg" });
+      if (up.error) { $("#kPhotoMsg").textContent = "Upload failed: " + up.error.message; return }
+      const { error } = await sb.from("stock").update({ photo_path: path }).eq("id", d.id);
+      if (error) { $("#kPhotoMsg").textContent = "Couldn't link photo: " + error.message; return }
+      if (d.photo_path) sb.storage.from("watch-photos").remove([d.photo_path]);
+      d.photo_path = path; await loadStock(); collect(); draw();
+    };
+  };
+  function collect() {
+    $$("[data-f]").forEach(i => { const f = i.dataset.f; d[f] = i.dataset.n !== undefined ? (i.value === "" ? null : num(i.value)) : (i.value === "" && ["consignor_id", "term_start"].includes(f) ? null : i.value) });
+    $$("[data-site]").forEach(c => { const k = c.dataset.site, u = $(`[data-siteurl="${k}"]`).value.trim(); d.listings[k] = c.checked ? (safeUrl(u) || true) : (safeUrl(u) || false); if (!d.listings[k]) delete d.listings[k] });
+    if ($("#kImg")) d.image_url = safeUrl($("#kImg").value) || null;
+  }
+  async function save() {
+    collect();
+    if (!d.brand_model.trim()) { $("#kMsg").textContent = "Add the brand and model first."; return }
+    if (Object.keys(d.listings).length && d.status === "Intake") { d.status = "Listed"; d.status_dates.Listed = d.status_dates.Listed || today() }
+    if (!d.status_dates[d.status]) d.status_dates[d.status] = today();
+    const row = { kind: d.kind, status: d.status, status_dates: d.status_dates, brand_model: d.brand_model.trim(), reference: d.reference || "", serial: d.serial || "", year: d.year || "", set_includes: d.set_includes || "", condition: d.condition || "", price: d.price ?? null, cost: d.kind === "owned" ? d.cost ?? null : null, consignor_id: d.kind === "consigned" ? d.consignor_id || null : null, commission_pct: d.commission_pct ?? 10, agreed_value: d.agreed_value ?? null, term_start: d.term_start || null, term_days: d.term_days ?? 60, contract_status: d.contract_status || "Not sent", listings: d.listings, image_url: d.image_url || null, notes: d.notes || "", paid_out_on: d.paid_out_on || null };
+    const r = isNew ? await sb.from("stock").insert(row).select().single() : await sb.from("stock").update(row).eq("id", d.id).select().single();
+    if (r.error) { $("#kMsg").textContent = "Couldn't save: " + r.error.message; return }
+    if (d.kind === "consigned" && d.status === "Paid out" && w.status !== "Paid out" && d.consignor_id) await sb.from("timeline").insert({ client_id: d.consignor_id, kind: "Stock", body: `Consignment payout sent for ${d.brand_model}: ${money(econ(d).payout)}` });
+    toast("Saved"); await loadStock(); if (isNew) openStock(stock.find(x => x.id === r.data.id)); else { Object.assign(w, r.data); $("#kMsg").textContent = "Saved." }
+  }
+  $("#sheet").classList.add("on"); draw(); $("#sheetBd").scrollTop = 0;
+}
+function sellSheet(d) {
+  const opts = [...clients].sort((a, b) => name(a).localeCompare(name(b))).map(c => `<option value="${c.id}">${esc(name(c))}${c.email ? " · " + esc(c.email) : ""}</option>`).join("");
+  $("#sheetBd").innerHTML = `<div class="row sbar"><button class="tbtn" id="slBack">‹ Back</button><span style="flex:1"></span></div>
+  <h1 style="margin:14px 0 4px">Record sale</h1><p class="muted" style="margin:0 0 10px">${esc(d.brand_model)}</p>
+  <div class="segc" id="slMode" style="grid-template-columns:1fr 1fr"><button data-m="pick" class="on">Existing client</button><button data-m="new">New buyer</button></div>
+  <div id="slPick"><label for="slC">Buyer</label><select id="slC"><option value="">Choose a client…</option>${opts}</select></div>
+  <div id="slNew" hidden><div class="grid2"><div><label for="slF">First name</label><input id="slF"></div><div><label for="slL">Last name</label><input id="slL"></div><div><label for="slE">Email</label><input id="slE" type="email"></div><div><label for="slP">Phone</label><input id="slP" type="tel"></div></div></div>
+  <div class="grid2"><div><label for="slPr">Sale price ($)</label><input id="slPr" type="number" inputmode="decimal" class="s" value="${esc(d.price ?? "")}"></div><div><label for="slD">Sold on</label><input id="slD" type="date" value="${today()}"></div></div>
+  <button class="btn wide" id="slGo" style="margin-top:14px">Mark sold</button><p class="small muted" id="slMsg"></p>`;
+  let mode = "pick";
+  $$("#slMode button").forEach(b => b.onclick = () => { mode = b.dataset.m; $$("#slMode button").forEach(x => x.classList.toggle("on", x === b)); $("#slPick").hidden = mode !== "pick"; $("#slNew").hidden = mode !== "new" });
+  $("#slBack").onclick = () => openStock(stock.find(x => x.id === d.id) || d);
+  $("#slGo").onclick = async () => {
+    const price = num($("#slPr").value), on = $("#slD").value || today(); let bid = $("#slC").value;
+    if (!price) { $("#slMsg").textContent = "Add the sale price."; return }
+    $("#slGo").disabled = true;
+    if (mode === "new") {
+      const f = $("#slF").value.trim(); if (!f) { $("#slMsg").textContent = "Add the buyer's first name."; $("#slGo").disabled = false; return }
+      const r = await sb.from("clients").insert({ first_name: f, last_name: $("#slL").value.trim(), email: $("#slE").value.trim(), phone: $("#slP").value.trim(), status: "Bought", owner: /arturo/i.test(me?.email || "") ? "Arturo" : "Alexander", source: "Stock sale" }).select("id").single();
+      if (r.error) { $("#slMsg").textContent = "Couldn't add buyer: " + r.error.message; $("#slGo").disabled = false; return } bid = r.data.id;
+    }
+    if (!bid) { $("#slMsg").textContent = "Choose the buyer."; $("#slGo").disabled = false; return }
+    const sd = { ...(d.status_dates || {}), Sold: on };
+    const r1 = await sb.from("stock").update({ status: "Sold", status_dates: sd, buyer_id: bid, sold_price: price, sold_on: on }).eq("id", d.id);
+    if (r1.error) { $("#slMsg").textContent = "Couldn't save: " + r1.error.message; $("#slGo").disabled = false; return }
+    const spec = { status: "Bought", bought_on: on, deal_value: price, watch_name: d.brand_model, reference: d.reference || null, watch_year: d.year || null, set_includes: d.set_includes || null, condition: d.condition || null };
+    if (d.serial) spec.serial = d.serial;
+    await sb.from("clients").update(spec).eq("id", bid);
+    await sb.from("timeline").insert({ client_id: bid, kind: "Stock", body: `Bought ${d.brand_model}${d.reference ? " (" + d.reference + ")" : ""} from our stock for ${money(price)}` });
+    if (d.kind === "consigned" && d.consignor_id) await sb.from("timeline").insert({ client_id: d.consignor_id, kind: "Stock", body: `Consigned ${d.brand_model} sold for ${money(price)}. Payout ${money(price * (1 - (num(d.commission_pct) || 10) / 100))} due within 3 business days of cleared funds.` });
+    toast("Sale recorded"); await loadAll(); await loadStock(); openStock(stock.find(x => x.id === d.id));
+  };
+}
+$("#kgrid").addEventListener("click", e => { const c = e.target.closest("[data-kid]"); if (c) openStock(stock.find(x => x.id === c.dataset.kid)) });
+$("#kq").addEventListener("input", renderStock);
+$("#kAdd").onclick = () => openStock(null);
+$$("#kF button").forEach(b => b.onclick = () => { stockF = b.dataset.f; $$("#kF button").forEach(x => x.classList.toggle("on", x === b)); renderStock() });
 
 startAuth();
 

@@ -241,7 +241,7 @@ $("#exportBtn").onclick = () => {
 };
 
 /* ---------- routing, stacked tables, offline ---------- */
-function route() { const v = (location.hash || "#card").slice(1); const alias = { email: "clients", profile: "card" }; if (v === "email") { mailMode = "sub"; $$("#mailF button").forEach(x => x.classList.toggle("on", x.dataset.m === "sub")); renderList(); renderShopExtra() } cur = alias[v] || (["card", "pipeline", "source", "stock", "clients"].includes(v) ? v : "card"); $$(".view").forEach(x => x.classList.toggle("on", x.id === "v-" + cur)); $$("#tabs a").forEach(a => a.classList.toggle("on", a.dataset.v === cur)); if (!dirty) { $("#sheet").classList.remove("on"); openId = null } scrollTo(0, 0) }
+function route() { const v = (location.hash || "#card").slice(1); const alias = { email: "clients", profile: "card" }; if (v === "email") { mailMode = "sub"; $$("#mailF button").forEach(x => x.classList.toggle("on", x.dataset.m === "sub")); renderList(); renderShopExtra() } cur = alias[v] || (["card", "pipeline", "source", "stock", "clients"].includes(v) ? v : "card"); $$(".view").forEach(x => x.classList.toggle("on", x.id === "v-" + cur)); $$("#tabs a").forEach(a => a.classList.toggle("on", a.dataset.v === cur)); if (!dirty) { $("#sheet").classList.remove("on"); openId = null } const sc = $("#scroller"); if (sc) sc.scrollTop = 0 }
 addEventListener("hashchange", route); route();
 new MutationObserver(() => { for (const c of document.querySelectorAll(".stack td:not([data-l])")) { let i = 0, p = c; while (p = p.previousElementSibling) i += p.colSpan; c.dataset.l = c.closest("table").rows[0].cells[i]?.textContent || "" } }).observe(document.body, { childList: true, subtree: true });
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").then(r => r.update()).catch(() => { });
@@ -489,16 +489,6 @@ $("#kAdd").onclick = () => openStock(null);
 $$("#kF button").forEach(b => b.onclick = () => { stockF = b.dataset.f; $$("#kF button").forEach(x => x.classList.toggle("on", x === b)); renderStock() });
 
 startAuth();
-
-// Lock the page behind the edit sheet (iOS ignores overflow:hidden on body)
-(() => {
-  const sh = document.getElementById("sheet"); if (!sh) return; let y = 0, locked = false;
-  new MutationObserver(() => {
-    const on = sh.classList.contains("on"), b = document.body;
-    if (on && !locked) { y = window.scrollY; Object.assign(b.style, { position: "fixed", top: -y + "px", left: "0", right: "0", width: "100%" }); locked = true }
-    else if (!on && locked) { Object.assign(b.style, { position: "", top: "", left: "", right: "", width: "" }); window.scrollTo(0, y); locked = false }
-  }).observe(sh, { attributes: true, attributeFilter: ["class"] });
-})();
 
 /* ---------- automations: templates, reviews, sourcing updates, Today ---------- */
 const REVIEW_URL = "https://www.trustpilot.com/evaluate/aatimetrading.com";

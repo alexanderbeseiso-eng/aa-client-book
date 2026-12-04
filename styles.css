@@ -499,3 +499,12 @@ a.btn{display:inline-flex}
 .tb{width:100%;display:block;min-height:96px;resize:vertical;border:0;box-shadow:none}
 
 .sc-img .tag.k{left:auto;right:10px}.sc-img .tag.k.consigned{background:rgba(201,185,143,.95);color:#3A2E10}
+
+/* app shell: only the content area scrolls, so the header and tab bar never move (fixes iOS tab bar drifting while scrolling) */
+html,body{height:100%}
+body{height:100%;overflow:hidden;padding-bottom:0}
+#app:not([hidden]){display:flex;flex-direction:column;height:100dvh;overflow:hidden}
+header.top{position:relative;top:auto;flex:none}
+#scroller{flex:1 1 auto;min-height:0;overflow-x:hidden;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior-y:contain}
+nav.tabs{position:relative;bottom:auto;left:auto;right:auto;flex:none}
+html:has(.sheet.on) #scroller{overflow:hidden}

@@ -694,8 +694,16 @@ document.querySelectorAll("#tabs a").forEach(a => a.addEventListener("pointerdow
   }
   async function loadImg(src) {
     if (!src) return null;
-    try { const r = await fetch(src, { mode: "cors", referrerPolicy: "no-referrer" }); if (!r.ok) return null; return await createImageBitmap(await r.blob()) } catch (e) { return null }
+    const bmp = async r => r && r.ok && /^image\//.test(r.headers.get("content-type") || "image/") ? await createImageBitmap(await r.blob()) : null;
+    try { const im = await bmp(await fetch(src, { mode: "cors", referrerPolicy: "no-referrer" })); if (im) return im } catch (e) { }
+    // pasted links from other sites usually block this; fetch them through our own server instead
+    try {
+      const { data: { session } } = await sb.auth.getSession(); if (!session) return null;
+      const r = await fetch(`${window.AA_CONFIG.SUPABASE_URL}/functions/v1/img-proxy?url=${encodeURIComponent(src)}`, { headers: { Authorization: "Bearer " + session.access_token, apikey: window.AA_CONFIG.SUPABASE_ANON_KEY } });
+      return await bmp(r);
+    } catch (e) { return null }
   }
+
   function fit(x, t, max) { if (x.measureText(t).width <= max) return t; while (t.length > 1 && x.measureText(t + "…").width > max) t = t.slice(0, -1); return t.trimEnd() + "…" }
   // crop away the white/transparent border around a watch photo so the watches sit close together
   function trim(im) {
@@ -710,6 +718,9 @@ document.querySelectorAll("#tabs a").forEach(a => a.addEventListener("pointerdow
   async function buildImage(list) {
     // justified rows: every watch in a row is scaled to the same height and packed side by side, so the gaps stay tiny
     const n = list.length, per = n <= 3 ? n : n === 4 ? 2 : n <= 9 ? 3 : 4, W = 1080, pad = 16, gap = 8, inner = W - pad * 2;
+    // fresh links for uploaded photos, so a link that expired while the app sat open can't drop a watch
+    const paths = list.map(c => (sourcing.get(c.id) || {}).photo_path).filter(Boolean);
+    if (paths.length) { try { const { data } = await sb.storage.from("watch-photos").createSignedUrls(paths, 600); (data || []).forEach(u => u.signedUrl && photoUrls.set(u.path, u.signedUrl)) } catch (e) { } }
     const imgs = await Promise.all(list.map(c => loadImg(info(c).src)));
     const items = list.map((c, i) => { const p = imgs[i] ? trim(imgs[i]) : null; return { c, p, a: p ? p.sw / p.sh : .75 } });
     const rows = []; for (let i = 0; i < items.length; i += per) rows.push(items.slice(i, i + per));
@@ -751,7 +762,7 @@ document.querySelectorAll("#tabs a").forEach(a => a.addEventListener("pointerdow
       const { blob, missing } = await buildImage(list), fname = `AA sourcing request ${new Date().toISOString().slice(0, 10)}.jpg`, url = URL.createObjectURL(blob);
       file = new File([blob], fname, { type: "image/jpeg" });
       $("#rqImg").innerHTML = `<img src="${url}" alt="Sourcing request image">`;
-      if (missing) $("#rqMiss").textContent = `${missing} watch${missing > 1 ? "es don't" : " doesn't"} have a usable photo, so ${missing > 1 ? "they show" : "it shows"} the reference instead. Uploaded photos always work; some pasted image links can't be used.`;
+      if (missing) $("#rqMiss").textContent = `${missing} watch${missing > 1 ? "es don't" : " doesn't"} have a usable photo, so ${missing > 1 ? "they show" : "it shows"} the reference instead. Uploading a photo of that watch fixes it.`;
       const can = navigator.canShare && navigator.canShare({ files: [file] });
       $("#rqShareImg").disabled = !can; $("#rqBoth").disabled = !can;
       if (!can) $("#rqShareImg").textContent = "Share (not on this device)";

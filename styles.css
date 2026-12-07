@@ -544,3 +544,10 @@ nav.tabs a.on svg{animation-duration:.32s}
 .selbar[hidden]{display:none}.selbar span{flex:1;font-weight:600;font-size:15px}
 .rqimg{border-radius:14px;overflow:hidden;background:var(--fill);min-height:120px;display:grid;place-items:center}
 .rqimg img{display:block;width:100%;height:auto}
+
+/* Sourcing: search stays visible while scrolling */
+#v-source .toolbar{position:sticky;top:0;z-index:6;background:var(--bg);margin:0 calc(-1 * max(4vw,14px)) 12px;padding:8px max(4vw,14px)}
+#v-source #sq{flex:1 1 0;min-width:0}
+#v-source #sOwn{flex:none;width:auto}
+#v-source #sTot{flex:1 1 100%}
+#v-source #sTot:empty{display:none}

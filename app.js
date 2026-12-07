@@ -735,7 +735,7 @@ document.querySelectorAll("#tabs a").forEach(a => a.addEventListener("pointerdow
     $("#sheetBd").innerHTML = `<div class="row sbar"><button class="tbtn" id="rqBack">‹ Sourcing</button><span style="flex:1"></span></div>
     <h1 style="margin:14px 0 4px">Sourcing request</h1><p class="small muted" style="margin:0 0 12px">${list.length} watch${list.length > 1 ? "es" : ""}. No client names are included.</p>
     <div class="rqimg" id="rqImg"><span class="small muted">Making the image…</span></div><p class="small muted" id="rqMiss" style="margin:6px 2px 0"></p>
-    <div class="tsend" style="margin:12px 0 18px"><button class="btn" id="rqShareImg" disabled>Share image</button><a class="btn ghost" id="rqSave" style="justify-content:center;align-items:center">Save image</a></div>
+    <div class="tsend" style="margin:12px 0 18px"><button class="btn" id="rqShareImg" disabled>Share image</button><button class="btn ghost" id="rqSave" type="button">Save to Photos</button></div>
     <label for="rqTxt">Request text</label><textarea id="rqTxt" class="tb" rows="7"></textarea>
     <label class="row small" style="gap:8px;margin:8px 2px 12px;align-items:center"><input type="checkbox" id="rqBudget" style="width:auto"> Include each client's budget as a target</label>
     <div class="tsend"><button class="btn" id="rqCopy">Copy text</button><button class="btn ghost" id="rqBoth" disabled>Share both</button></div>`;
@@ -748,12 +748,14 @@ document.querySelectorAll("#tabs a").forEach(a => a.addEventListener("pointerdow
     try {
       const { blob, missing } = await buildImage(list), fname = `AA sourcing request ${new Date().toISOString().slice(0, 10)}.jpg`, url = URL.createObjectURL(blob);
       file = new File([blob], fname, { type: "image/jpeg" });
-      $("#rqImg").innerHTML = `<img src="${url}" alt="Sourcing request image">`; $("#rqSave").href = url; $("#rqSave").download = fname;
+      $("#rqImg").innerHTML = `<img src="${url}" alt="Sourcing request image">`;
       if (missing) $("#rqMiss").textContent = `${missing} watch${missing > 1 ? "es don't" : " doesn't"} have a usable photo, so ${missing > 1 ? "they show" : "it shows"} the reference instead. Uploaded photos always work; some pasted image links can't be used.`;
       const can = navigator.canShare && navigator.canShare({ files: [file] });
       $("#rqShareImg").disabled = !can; $("#rqBoth").disabled = !can;
       if (!can) $("#rqShareImg").textContent = "Share (not on this device)";
       $("#rqShareImg").onclick = () => navigator.share({ files: [file] }).catch(() => { });
+      // iPhone web apps can't write to Photos directly; the share sheet's "Save Image" puts it straight in Photos
+      $("#rqSave").onclick = e => { e.preventDefault(); if (can) { toast("Tap “Save Image” to put it in Photos"); navigator.share({ files: [file] }).catch(() => { }) } else { const a = document.createElement("a"); a.href = url; a.download = fname; a.click() } };
       $("#rqBoth").onclick = async () => { try { await navigator.clipboard.writeText(txt()) } catch (e) { } navigator.share({ files: [file], text: txt() }).catch(() => { }); toast("Text copied too, paste it if the app drops it") };
     } catch (e) { $("#rqImg").innerHTML = `<span class="small muted">Couldn't make the image: ${esc(e.message || String(e))}</span>` }
   }

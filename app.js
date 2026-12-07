@@ -270,6 +270,7 @@ async function loadSourcing() {
   if (need.length) { const { data: urls } = await sb.storage.from("watch-photos").createSignedUrls(need, 3600); (urls || []).forEach(u => u.signedUrl && photoUrls.set(u.path, u.signedUrl)) }
   renderSource();
 }
+let srcSel = null; // picking watches for a sourcing request
 function sourceRows() { const o = $("#sOwn").value, q = $("#sq").value.toLowerCase().trim(); return clients.filter(c => c.status === "Sourcing" && (!o || c.owner === o) && (!q || [name(c), c.watch_requested, c.pref_models, ...SPECS.map(([k]) => c[k])].join(" ").toLowerCase().includes(q))) }
 function renderSource() {
   if (!$("#sgrid")) return;
@@ -280,7 +281,8 @@ function renderSource() {
     const img = cardImg(s, c, ref);
     const lastDone = [...STEPS].reverse().find(([k]) => s.steps[k]);
     const stepTxt = done === STEPS.length ? "Complete" : done ? `Step ${done} of ${STEPS.length} · ${lastDone[1]}` : `Not started · next: ${STEPS[0][1]}`;
-    return `<div class="sc" data-sid="${c.id}"><div class="sc-img">${img}${ref ? `<span class="tag">${esc(ref)}</span>` : ""}</div><div class="sc-b"><div class="who">${esc(name(c))}${v.v ? ` · <span class="s">${money(v.v)}</span>` : ""}</div><div class="what">${esc(wName(s, c))}</div><div class="stp${done === STEPS.length ? " ok" : ""}">${esc(stepTxt)}</div><div class="prog" title="${done} of ${STEPS.length} steps"><i style="width:${Math.max(done ? 6 : 0, done / STEPS.length * 100)}%"></i></div><div class="small muted">${esc(c.owner || "")}${started ? " · " + ago(started).toLowerCase() : ""}</div></div></div>`;
+    const picked = srcSel && srcSel.has(c.id);
+    return `<div class="sc${srcSel ? " picking" : ""}${picked ? " picked" : ""}" data-sid="${c.id}"><div class="sc-img">${img}${srcSel ? `<span class="pick" aria-hidden="true">${picked ? srcSel.order(c.id) : ""}</span>` : ""}${ref ? `<span class="tag">${esc(ref)}</span>` : ""}</div><div class="sc-b"><div class="who">${esc(name(c))}${v.v ? ` · <span class="s">${money(v.v)}</span>` : ""}</div><div class="what">${esc(wName(s, c))}</div><div class="stp${done === STEPS.length ? " ok" : ""}">${esc(stepTxt)}</div><div class="prog" title="${done} of ${STEPS.length} steps"><i style="width:${Math.max(done ? 6 : 0, done / STEPS.length * 100)}%"></i></div><div class="small muted">${esc(c.owner || "")}${started ? " · " + ago(started).toLowerCase() : ""}</div></div></div>`;
   }).join("") : '<div class="empty">Nobody is in Sourcing right now. Move a client to Sourcing and they appear here.</div>';
 }
 function openSource(c) {
@@ -329,7 +331,7 @@ function openSource(c) {
   };
 }
 function shrink(f) { return new Promise(res => { const img = new Image(); img.onload = () => { const m = 1600, k = Math.min(1, m / Math.max(img.width, img.height)), cv = document.createElement("canvas"); cv.width = img.width * k; cv.height = img.height * k; cv.getContext("2d").drawImage(img, 0, 0, cv.width, cv.height); cv.toBlob(b => res(b || f), "image/jpeg", .85); URL.revokeObjectURL(img.src) }; img.onerror = () => res(f); img.src = URL.createObjectURL(f) }) }
-$("#sgrid").addEventListener("click", e => { const c = e.target.closest("[data-sid]"); if (c) openSource(clients.find(x => x.id === c.dataset.sid)) });
+$("#sgrid").addEventListener("click", e => { const c = e.target.closest("[data-sid]"); if (!c) return; if (srcSel) { srcSel.toggle(c.dataset.sid); return } openSource(clients.find(x => x.id === c.dataset.sid)) });
 ["#sq", "#sOwn"].forEach(s => $(s).addEventListener("input", renderSource));
 
 /* ---------- Stock: watches we own or hold on consignment ---------- */
@@ -666,3 +668,88 @@ function agreementSheet(c) {
 
 // Tabs: highlight the tapped tab on touch, before the view switches, so it feels instant
 document.querySelectorAll("#tabs a").forEach(a => a.addEventListener("pointerdown", () => document.querySelectorAll("#tabs a").forEach(x => x.classList.toggle("on", x === a)), { passive: true }));
+
+/* ---------- sourcing request: pick watches → one image + copy-paste text ---------- */
+(() => {
+  const ids = [];
+  const sel = { has: id => ids.includes(id), order: id => ids.indexOf(id) + 1, toggle(id) { const i = ids.indexOf(id); i < 0 ? ids.push(id) : ids.splice(i, 1); sync() } };
+  function sync() { const n = ids.length; $("#sSelN").textContent = n ? `${n} watch${n > 1 ? "es" : ""} picked` : "Tap watches to pick them"; $("#sMake").disabled = !n; renderSource() }
+  function setMode(on) { srcSel = on ? sel : null; if (!on) ids.length = 0; $("#sSel").textContent = on ? "Cancel" : "Select"; $("#sSelBar").hidden = !on; sync() }
+  $("#sSel").onclick = () => setMode(!srcSel);
+  $("#sMake").onclick = () => { const list = ids.map(id => clients.find(c => c.id === id)).filter(Boolean); if (list.length) requestSheet(list) };
+  window.addEventListener("hashchange", () => { if (srcSel && location.hash !== "#source") setMode(false) });
+
+  const clip = (t, n) => (t = String(t || "").replace(/\s+/g, " ").trim()).length > n ? t.slice(0, n - 1).trimEnd() + "…" : t;
+  function info(c) {
+    const s = sourcing.get(c.id) || {}, nm = clip(c.watch_name || c.watch_requested || "Watch", 90), ref = wRef(s, c) || "";
+    const title = ref && !nm.replace(/\s/g, "").toLowerCase().includes(ref.replace(/\s/g, "").toLowerCase()) ? `${nm} ${ref}` : nm;
+    const bits = [c.dial_color && c.dial_color + " dial", c.bezel && c.bezel + " bezel", c.bracelet, c.case_size, c.case_material, c.watch_year, c.condition, c.set_includes].filter(Boolean).map(x => clip(x, 40));
+    return { s, nm, ref, title, bits, src: (s.photo_path && photoUrls.get(s.photo_path)) || safeUrl(s.image_url) };
+  }
+  function buildText(list, o) {
+    const lines = list.map((c, i) => { const w = info(c); const parts = [w.title, ...w.bits]; if (o.budget && c.budget) parts.push("target " + clip(c.budget, 30)); return `${i + 1}. ${parts.join(" · ")}` });
+    return `Sourcing request from A&A Time Trading\n\nLooking for:\n${lines.join("\n")}\n\nIf you have any of these or can get them, send photos, year, what's included and your best price. Thanks!`;
+  }
+  async function loadImg(src) {
+    if (!src) return null;
+    try { const r = await fetch(src, { mode: "cors", referrerPolicy: "no-referrer" }); if (!r.ok) return null; return await createImageBitmap(await r.blob()) } catch (e) { return null }
+  }
+  const logo = () => new Promise(res => { const i = new Image(); i.onload = () => res(i); i.onerror = () => res(null); i.src = "img/logo-cream.png" });
+  function rr(x, c, y, w, h, r) { x.beginPath(); x.moveTo(c + r, y); x.arcTo(c + w, y, c + w, y + h, r); x.arcTo(c + w, y + h, c, y + h, r); x.arcTo(c, y + h, c, y, r); x.arcTo(c, y, c + w, y, r); x.closePath() }
+  function fit(x, t, max) { if (x.measureText(t).width <= max) return t; while (t.length > 1 && x.measureText(t + "…").width > max) t = t.slice(0, -1); return t.trimEnd() + "…" }
+  async function buildImage(list) {
+    const n = list.length, cols = n === 1 ? 1 : n <= 4 ? 2 : 3, rows = Math.ceil(n / cols), W = 1080, pad = 44, gap = 22, head = 200, foot = 96;
+    const tw = (W - pad * 2 - gap * (cols - 1)) / cols, th = tw * (cols === 1 ? 1 : 1.18), H = head + rows * th + (rows - 1) * gap + foot;
+    const cv = document.createElement("canvas"); cv.width = W; cv.height = Math.round(H); const x = cv.getContext("2d");
+    const F = "Inter, -apple-system, 'SF Pro Text', system-ui, sans-serif", GREEN = "#0F3A2C", CREAM = "#F2EEE3", GOLD = "#D9B46A";
+    x.fillStyle = GREEN; x.fillRect(0, 0, W, H);
+    const lg = await logo(); if (lg) { const lh = 92, lw = lg.width * lh / lg.height; x.drawImage(lg, (W - lw) / 2, 34, lw, lh) }
+    x.textAlign = "center"; x.fillStyle = GOLD; x.font = `600 22px ${F}`; if ("letterSpacing" in x) x.letterSpacing = "6px";
+    x.fillText("SOURCING REQUEST", W / 2, 160); if ("letterSpacing" in x) x.letterSpacing = "0px";
+    const imgs = await Promise.all(list.map(c => loadImg(info(c).src)));
+    list.forEach((c, i) => {
+      const w = info(c), cx = pad + (i % cols) * (tw + gap), cy = head + Math.floor(i / cols) * (th + gap), lab = Math.max(96, th * .2), ih = th - lab;
+      x.save(); rr(x, cx, cy, tw, th, 26); x.clip();
+      x.fillStyle = "#FFFFFF"; x.fillRect(cx, cy, tw, ih);
+      const im = imgs[i];
+      if (im) { const p = tw * .06, bw = tw - p * 2, bh = ih - p * 2, sc = Math.min(bw / im.width, bh / im.height), dw = im.width * sc, dh = im.height * sc; x.drawImage(im, cx + (tw - dw) / 2, cy + (ih - dh) / 2, dw, dh) }
+      else { x.fillStyle = "#E9E6DC"; x.fillRect(cx, cy, tw, ih); x.fillStyle = GREEN; x.textAlign = "center"; x.font = `700 ${cols === 3 ? 34 : 44}px ${F}`; x.fillText(fit(x, w.ref || "Ref. TBC", tw - 40), cx + tw / 2, cy + ih / 2 + 14) }
+      x.fillStyle = "#123F30"; x.fillRect(cx, cy + ih, tw, lab);
+      x.textAlign = "left"; const fs = cols === 3 ? 22 : cols === 2 ? 27 : 34;
+      x.fillStyle = CREAM; x.font = `650 ${fs}px ${F}`; x.fillText(fit(x, w.nm, tw - 40), cx + 20, cy + ih + lab * .44);
+      x.fillStyle = GOLD; x.font = `500 ${Math.round(fs * .82)}px ${F}`; x.fillText(fit(x, [w.ref, w.bits[0]].filter(Boolean).join(" · ") || " ", tw - 40), cx + 20, cy + ih + lab * .78);
+      x.restore();
+      x.fillStyle = GREEN; x.beginPath(); x.arc(cx + 34, cy + 34, 21, 0, Math.PI * 2); x.fill();
+      x.fillStyle = CREAM; x.textAlign = "center"; x.font = `700 22px ${F}`; x.fillText(String(i + 1), cx + 34, cy + 42);
+    });
+    x.fillStyle = "rgba(242,238,227,.75)"; x.textAlign = "center"; x.font = `500 24px ${F}`; x.fillText("aatimetrading.com", W / 2, H - 40);
+    return { blob: await new Promise(r => cv.toBlob(r, "image/jpeg", .92)), missing: imgs.filter(m => !m).length };
+  }
+  async function requestSheet(list) {
+    const o = { budget: false };
+    $("#sheetBd").innerHTML = `<div class="row sbar"><button class="tbtn" id="rqBack">‹ Sourcing</button><span style="flex:1"></span></div>
+    <h1 style="margin:14px 0 4px">Sourcing request</h1><p class="small muted" style="margin:0 0 12px">${list.length} watch${list.length > 1 ? "es" : ""}. Client names aren't included, so it's safe to send to dealers and groups.</p>
+    <div class="rqimg" id="rqImg"><span class="small muted">Making the image…</span></div><p class="small muted" id="rqMiss" style="margin:6px 2px 0"></p>
+    <div class="tsend" style="margin:12px 0 18px"><button class="btn" id="rqShareImg" disabled>Share image</button><a class="btn ghost" id="rqSave" style="justify-content:center;align-items:center">Save image</a></div>
+    <label for="rqTxt">Request text</label><textarea id="rqTxt" class="tb" rows="9"></textarea>
+    <label class="row small" style="gap:8px;margin:8px 2px 12px;align-items:center"><input type="checkbox" id="rqBudget" style="width:auto"> Include each client's budget as a target</label>
+    <div class="tsend"><button class="btn" id="rqCopy">Copy text</button><button class="btn ghost" id="rqBoth" disabled>Share both</button></div>`;
+    $("#sheet").classList.add("on"); $("#sheetBd").scrollTop = 0; $("#sheetBd").oninput = null; $("#sheetBd").onclick = null;
+    $("#rqBack").onclick = () => $("#sheet").classList.remove("on");
+    const txt = () => $("#rqTxt").value; const setTxt = () => { $("#rqTxt").value = buildText(list, o) }; setTxt();
+    $("#rqBudget").onchange = e => { o.budget = e.target.checked; setTxt() };
+    $("#rqCopy").onclick = async () => { try { await navigator.clipboard.writeText(txt()); toast("Request text copied") } catch (e) { $("#rqTxt").select(); toast("Select all and copy") } };
+    let file = null;
+    try {
+      const { blob, missing } = await buildImage(list), fname = `AA sourcing request ${new Date().toISOString().slice(0, 10)}.jpg`, url = URL.createObjectURL(blob);
+      file = new File([blob], fname, { type: "image/jpeg" });
+      $("#rqImg").innerHTML = `<img src="${url}" alt="Sourcing request image">`; $("#rqSave").href = url; $("#rqSave").download = fname;
+      if (missing) $("#rqMiss").textContent = `${missing} watch${missing > 1 ? "es don't" : " doesn't"} have a usable photo, so ${missing > 1 ? "they show" : "it shows"} the reference instead. Uploaded photos always work; some pasted image links can't be used.`;
+      const can = navigator.canShare && navigator.canShare({ files: [file] });
+      $("#rqShareImg").disabled = !can; $("#rqBoth").disabled = !can;
+      if (!can) $("#rqShareImg").textContent = "Share (not on this device)";
+      $("#rqShareImg").onclick = () => navigator.share({ files: [file] }).catch(() => { });
+      $("#rqBoth").onclick = async () => { try { await navigator.clipboard.writeText(txt()) } catch (e) { } navigator.share({ files: [file], text: txt() }).catch(() => { }); toast("Text copied too, paste it if the app drops it") };
+    } catch (e) { $("#rqImg").innerHTML = `<span class="small muted">Couldn't make the image: ${esc(e.message || String(e))}</span>` }
+  }
+})();

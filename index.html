@@ -15,7 +15,7 @@
 <link rel="icon" href="icons/icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=25">
+<link rel="stylesheet" href="styles.css?v=26">
 </head>
 <body>
 <div id="login" class="login" hidden>
@@ -130,13 +130,14 @@
 
 <section class="view" id="v-source">
   <div class="toolbar">
-    <h1 style="flex:1 1 100%">To source</h1>
+    <div class="ltitle" style="flex:1 1 100%;margin:0"><h1>To source</h1><button class="btn pill ghost" id="sSel" type="button">Select</button></div>
     <input id="sq" type="search" placeholder="Search client, model or reference">
     <select id="sOwn" aria-label="Owner"><option value="">Everyone</option><option>Alexander</option><option>Arturo</option></select>
     <span class="small muted" id="sTot"></span>
   </div>
   <p class="small muted" style="margin:-4px 0 12px">Anyone you move to Sourcing shows up here automatically.</p>
   <div class="sgrid" id="sgrid"></div>
+  <div class="selbar" id="sSelBar" hidden><span id="sSelN">Tap watches to pick them</span><button class="btn pill" id="sMake" type="button" disabled>Create request</button></div>
 </section>
 
 <section class="view" id="v-stock">
@@ -179,6 +180,6 @@
 <script src="vendor/qrcode.min.js"></script>
 <script src="vendor/supabase.js"></script>
 <script src="config.js"></script>
-<script type="module" src="app.js?v=23"></script>
+<script type="module" src="app.js?v=24"></script>
 </body>
 </html>

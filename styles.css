@@ -534,3 +534,13 @@ nav.tabs a:active svg{transform:scale(.82)}
 nav.tabs,header.top{-webkit-backdrop-filter:none;backdrop-filter:none;background:light-dark(#F6F5F1,#0B1C16)}
 nav.tabs .tabpill{transition-duration:.32s;will-change:transform}
 nav.tabs a.on svg{animation-duration:.32s}
+
+/* sourcing request picker */
+.sc.picking{transition:transform .15s,box-shadow .15s}
+.sc .pick{position:absolute;top:8px;right:8px;width:28px;height:28px;border-radius:50%;border:2px solid #fff;background:rgba(0,0,0,.25);box-shadow:0 1px 4px rgba(0,0,0,.3);display:grid;place-items:center;color:#fff;font-weight:700;font-size:14px;z-index:2}
+.sc.picked{box-shadow:0 0 0 2.5px var(--tint);transform:scale(.97)}
+.sc.picked .pick{background:var(--btn);border-color:var(--btn)}
+.selbar{position:sticky;bottom:10px;margin-top:14px;display:flex;align-items:center;gap:10px;padding:10px 10px 10px 16px;border-radius:16px;background:var(--paper);box-shadow:0 6px 24px -8px rgba(0,0,0,.45);border:.5px solid var(--line);z-index:5}
+.selbar[hidden]{display:none}.selbar span{flex:1;font-weight:600;font-size:15px}
+.rqimg{border-radius:14px;overflow:hidden;background:var(--fill);min-height:120px;display:grid;place-items:center}
+.rqimg img{display:block;width:100%;height:auto}

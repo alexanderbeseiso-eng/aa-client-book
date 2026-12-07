@@ -25,7 +25,7 @@ header.top .sp{flex:1}
 main{max-width:1180px;margin:0 auto;padding:16px max(4vw,14px)}
 nav.tabs{position:fixed;bottom:0;left:0;right:0;z-index:30;background:var(--paper);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(6,1fr);padding-bottom:env(safe-area-inset-bottom)}
 nav.tabs a{display:flex;flex-direction:column;align-items:center;gap:2px;padding:9px 2px 8px;color:var(--mute);text-decoration:none;font-size:12px;min-height:56px}
-nav.tabs a svg{width:24px;height:24px}
+nav.tabs a svg{width:25px;height:25px}
 nav.tabs a.on{color:var(--ink);font-weight:600}
 nav.tabs a.on svg{color:#2E6B52}
 .view{display:none}.view.on{display:block}
@@ -509,6 +509,6 @@ header.top{position:relative;top:auto;flex:none}
 nav.tabs{position:relative;bottom:auto;left:auto;right:auto;flex:none}
 html:has(.sheet.on) #scroller{overflow:hidden}
 /* compact tab bar */
-nav.tabs{padding-bottom:max(calc(env(safe-area-inset-bottom) * .75),8px)}
-nav.tabs a{min-height:0;padding:8px 0 3px;gap:3px;font-size:10.5px}
-nav.tabs a svg{width:24px;height:24px}
+nav.tabs{padding-bottom:max(env(safe-area-inset-bottom),10px)}
+nav.tabs a{min-height:0;padding:9px 0 4px;gap:3px;font-size:11px}
+nav.tabs a svg{width:25px;height:25px}

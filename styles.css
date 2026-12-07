@@ -509,6 +509,6 @@ header.top{position:relative;top:auto;flex:none}
 nav.tabs{position:relative;bottom:auto;left:auto;right:auto;flex:none}
 html:has(.sheet.on) #scroller{overflow:hidden}
 /* compact tab bar */
-nav.tabs{padding-bottom:max(env(safe-area-inset-bottom),10px)}
-nav.tabs a{min-height:0;padding:9px 0 4px;gap:3px;font-size:11px}
+nav.tabs{padding-bottom:calc(env(safe-area-inset-bottom) + 12px)}
+nav.tabs a{min-height:0;padding:10px 0 6px;gap:3px;font-size:11px}
 nav.tabs a svg{width:25px;height:25px}

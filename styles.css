@@ -529,3 +529,8 @@ nav.tabs a.on svg{animation:tabpop .45s cubic-bezier(.3,1.5,.5,1)}
 nav.tabs a:active svg{transform:scale(.82)}
 @keyframes tabpop{0%{transform:scale(.7) translateY(2px)}55%{transform:scale(1.15) translateY(-2px)}100%{transform:none}}
 @media (prefers-reduced-motion:reduce){nav.tabs .tabpill{transition:none}nav.tabs a.on svg{animation:none}}
+
+/* perf: nothing scrolls under the bars any more, so drop the live blur (it re-rendered on every animation frame) */
+nav.tabs,header.top{-webkit-backdrop-filter:none;backdrop-filter:none;background:light-dark(#F6F5F1,#0B1C16)}
+nav.tabs .tabpill{transition-duration:.32s;will-change:transform}
+nav.tabs a.on svg{animation-duration:.32s}

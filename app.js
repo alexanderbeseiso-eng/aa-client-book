@@ -663,3 +663,6 @@ function agreementSheet(c) {
     sb.from("timeline").insert({ client_id: c.id, kind: "Note", body: `Purchase agreement PDF created (${kind === "card" ? "credit card" : "wire"})` }).then(() => loadAll());
   };
 }
+
+// Tabs: highlight the tapped tab on touch, before the view switches, so it feels instant
+document.querySelectorAll("#tabs a").forEach(a => a.addEventListener("pointerdown", () => document.querySelectorAll("#tabs a").forEach(x => x.classList.toggle("on", x === a)), { passive: true }));

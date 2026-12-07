@@ -740,7 +740,7 @@ document.querySelectorAll("#tabs a").forEach(a => a.addEventListener("pointerdow
     <label class="row small" style="gap:8px;margin:8px 2px 12px;align-items:center"><input type="checkbox" id="rqBudget" style="width:auto"> Include each client's budget as a target</label>
     <div class="tsend"><button class="btn" id="rqCopy">Copy text</button><button class="btn ghost" id="rqBoth" disabled>Share both</button></div>`;
     $("#sheet").classList.add("on"); $("#sheetBd").scrollTop = 0; $("#sheetBd").oninput = null; $("#sheetBd").onclick = null;
-    $("#rqBack").onclick = () => $("#sheet").classList.remove("on");
+    $("#rqBack").onclick = () => { $("#sheet").classList.remove("on"); setMode(false) };
     const txt = () => $("#rqTxt").value; const setTxt = () => { $("#rqTxt").value = buildText(list, o) }; setTxt();
     $("#rqBudget").onchange = e => { o.budget = e.target.checked; setTxt() };
     $("#rqCopy").onclick = async () => { try { await navigator.clipboard.writeText(txt()); toast("Request text copied") } catch (e) { $("#rqTxt").select(); toast("Select all and copy") } };

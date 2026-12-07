@@ -551,3 +551,9 @@ nav.tabs a.on svg{animation-duration:.32s}
 #v-source #sOwn{flex:none;width:auto}
 #v-source #sTot{flex:1 1 100%}
 #v-source #sTot:empty{display:none}
+
+/* Pipeline: search pinned while scrolling */
+#v-pipeline .toolbar{position:sticky;top:0;z-index:6;background:var(--bg);margin:0 calc(-1 * max(4vw,14px)) 12px;padding:8px max(4vw,14px)}
+#v-pipeline #pq{flex:1 1 100%;min-width:0}
+#v-pipeline #ownF{flex:1}
+#v-pipeline #pipeTot:empty{display:none}

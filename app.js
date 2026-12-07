@@ -687,51 +687,56 @@ document.querySelectorAll("#tabs a").forEach(a => a.addEventListener("pointerdow
     return { s, nm, ref, title, bits, src: (s.photo_path && photoUrls.get(s.photo_path)) || safeUrl(s.image_url) };
   }
   function buildText(list, o) {
-    const lines = list.map((c, i) => { const w = info(c); const parts = [w.title, ...w.bits]; if (o.budget && c.budget) parts.push("target " + clip(c.budget, 30)); return `${i + 1}. ${parts.join(" · ")}` });
-    return `Sourcing request from A&A Time Trading\n\nLooking for:\n${lines.join("\n")}\n\nIf you have any of these or can get them, send photos, year, what's included and your best price. Thanks!`;
+    const lines = list.map(c => { const w = info(c); const parts = [w.title, ...w.bits]; if (o.budget && c.budget) parts.push("target " + clip(c.budget, 30)); return `- ${parts.join(" ")}` });
+    return `NTQ EXACT\n${lines.join("\n")}\n\npm me please`;
   }
   async function loadImg(src) {
     if (!src) return null;
     try { const r = await fetch(src, { mode: "cors", referrerPolicy: "no-referrer" }); if (!r.ok) return null; return await createImageBitmap(await r.blob()) } catch (e) { return null }
   }
-  const logo = () => new Promise(res => { const i = new Image(); i.onload = () => res(i); i.onerror = () => res(null); i.src = "img/logo-cream.png" });
-  function rr(x, c, y, w, h, r) { x.beginPath(); x.moveTo(c + r, y); x.arcTo(c + w, y, c + w, y + h, r); x.arcTo(c + w, y + h, c, y + h, r); x.arcTo(c, y + h, c, y, r); x.arcTo(c, y, c + w, y, r); x.closePath() }
   function fit(x, t, max) { if (x.measureText(t).width <= max) return t; while (t.length > 1 && x.measureText(t + "…").width > max) t = t.slice(0, -1); return t.trimEnd() + "…" }
+  // crop away the white/transparent border around a watch photo so the watches sit close together
+  function trim(im) {
+    const k = Math.min(1, 360 / Math.max(im.width, im.height)), w = Math.max(1, Math.round(im.width * k)), h = Math.max(1, Math.round(im.height * k));
+    const c = document.createElement("canvas"); c.width = w; c.height = h; const x = c.getContext("2d", { willReadFrequently: true }); x.drawImage(im, 0, 0, w, h);
+    const d = x.getImageData(0, 0, w, h).data; let t = h, l = w, r = -1, b = -1;
+    for (let y = 0; y < h; y++) for (let i = 0; i < w; i++) { const p = (y * w + i) * 4; if (d[p + 3] > 16 && (d[p] < 236 || d[p + 1] < 236 || d[p + 2] < 236)) { if (y < t) t = y; if (y > b) b = y; if (i < l) l = i; if (i > r) r = i } }
+    if (r < 0) return { im, sx: 0, sy: 0, sw: im.width, sh: im.height };
+    const m = 2; l = Math.max(0, l - m); t = Math.max(0, t - m); r = Math.min(w - 1, r + m); b = Math.min(h - 1, b + m);
+    return { im, sx: l / k, sy: t / k, sw: (r - l + 1) / k, sh: (b - t + 1) / k };
+  }
   async function buildImage(list) {
-    const n = list.length, cols = n === 1 ? 1 : n <= 4 ? 2 : 3, rows = Math.ceil(n / cols), W = 1080, pad = 44, gap = 22, head = 200, foot = 96;
-    const tw = (W - pad * 2 - gap * (cols - 1)) / cols, th = tw * (cols === 1 ? 1 : 1.18), H = head + rows * th + (rows - 1) * gap + foot;
-    const cv = document.createElement("canvas"); cv.width = W; cv.height = Math.round(H); const x = cv.getContext("2d");
-    const F = "Inter, -apple-system, 'SF Pro Text', system-ui, sans-serif", GREEN = "#0F3A2C", CREAM = "#F2EEE3", GOLD = "#D9B46A";
-    x.fillStyle = GREEN; x.fillRect(0, 0, W, H);
-    const lg = await logo(); if (lg) { const lh = 92, lw = lg.width * lh / lg.height; x.drawImage(lg, (W - lw) / 2, 34, lw, lh) }
-    x.textAlign = "center"; x.fillStyle = GOLD; x.font = `600 22px ${F}`; if ("letterSpacing" in x) x.letterSpacing = "6px";
-    x.fillText("SOURCING REQUEST", W / 2, 160); if ("letterSpacing" in x) x.letterSpacing = "0px";
+    // justified rows: every watch in a row is scaled to the same height and packed side by side, so the gaps stay tiny
+    const n = list.length, per = n <= 3 ? n : n === 4 ? 2 : n <= 9 ? 3 : 4, W = 1080, pad = 16, gap = 8, inner = W - pad * 2;
     const imgs = await Promise.all(list.map(c => loadImg(info(c).src)));
-    list.forEach((c, i) => {
-      const w = info(c), cx = pad + (i % cols) * (tw + gap), cy = head + Math.floor(i / cols) * (th + gap), lab = Math.max(96, th * .2), ih = th - lab;
-      x.save(); rr(x, cx, cy, tw, th, 26); x.clip();
-      x.fillStyle = "#FFFFFF"; x.fillRect(cx, cy, tw, ih);
-      const im = imgs[i];
-      if (im) { const p = tw * .06, bw = tw - p * 2, bh = ih - p * 2, sc = Math.min(bw / im.width, bh / im.height), dw = im.width * sc, dh = im.height * sc; x.drawImage(im, cx + (tw - dw) / 2, cy + (ih - dh) / 2, dw, dh) }
-      else { x.fillStyle = "#E9E6DC"; x.fillRect(cx, cy, tw, ih); x.fillStyle = GREEN; x.textAlign = "center"; x.font = `700 ${cols === 3 ? 34 : 44}px ${F}`; x.fillText(fit(x, w.ref || "Ref. TBC", tw - 40), cx + tw / 2, cy + ih / 2 + 14) }
-      x.fillStyle = "#123F30"; x.fillRect(cx, cy + ih, tw, lab);
-      x.textAlign = "left"; const fs = cols === 3 ? 22 : cols === 2 ? 27 : 34;
-      x.fillStyle = CREAM; x.font = `650 ${fs}px ${F}`; x.fillText(fit(x, w.nm, tw - 40), cx + 20, cy + ih + lab * .44);
-      x.fillStyle = GOLD; x.font = `500 ${Math.round(fs * .82)}px ${F}`; x.fillText(fit(x, [w.ref, w.bits[0]].filter(Boolean).join(" · ") || " ", tw - 40), cx + 20, cy + ih + lab * .78);
-      x.restore();
-      x.fillStyle = GREEN; x.beginPath(); x.arc(cx + 34, cy + 34, 21, 0, Math.PI * 2); x.fill();
-      x.fillStyle = CREAM; x.textAlign = "center"; x.font = `700 22px ${F}`; x.fillText(String(i + 1), cx + 34, cy + 42);
+    const items = list.map((c, i) => { const p = imgs[i] ? trim(imgs[i]) : null; return { c, p, a: p ? p.sw / p.sh : .75 } });
+    const rows = []; for (let i = 0; i < items.length; i += per) rows.push(items.slice(i, i + per));
+    let prevH = Infinity;
+    const lay = rows.map(r => { const sumA = r.reduce((t, it) => t + it.a, 0); let h = (inner - gap * (r.length - 1)) / sumA; h = Math.min(h, prevH, 1300); prevH = h; return { r, h, w: sumA * h + gap * (r.length - 1) } });
+    const H = Math.round(pad * 2 + lay.reduce((t, l) => t + l.h, 0) + gap * (lay.length - 1));
+    const cv = document.createElement("canvas"); cv.width = W; cv.height = H; const x = cv.getContext("2d");
+    x.fillStyle = "#FFFFFF"; x.fillRect(0, 0, W, H); x.imageSmoothingQuality = "high";
+    const F = "Inter, -apple-system, 'SF Pro Text', system-ui, sans-serif";
+    let y = pad;
+    lay.forEach(l => {
+      let xx = pad + (inner - l.w) / 2;
+      l.r.forEach(it => {
+        const w = it.a * l.h;
+        if (it.p) x.drawImage(it.p.im, it.p.sx, it.p.sy, it.p.sw, it.p.sh, xx, y, w, l.h);
+        else { const d = info(it.c); x.fillStyle = "#111"; x.textAlign = "center"; x.font = `700 ${Math.max(20, Math.min(40, w / 7))}px ${F}`; x.fillText(fit(x, d.ref || clip(d.nm, 24), w - 12), xx + w / 2, y + l.h / 2 + 12) }
+        xx += w + gap;
+      });
+      y += l.h + gap;
     });
-    x.fillStyle = "rgba(242,238,227,.75)"; x.textAlign = "center"; x.font = `500 24px ${F}`; x.fillText("aatimetrading.com", W / 2, H - 40);
-    return { blob: await new Promise(r => cv.toBlob(r, "image/jpeg", .92)), missing: imgs.filter(m => !m).length };
+    return { blob: await new Promise(r => cv.toBlob(r, "image/jpeg", .93)), missing: imgs.filter(m => !m).length };
   }
   async function requestSheet(list) {
     const o = { budget: false };
     $("#sheetBd").innerHTML = `<div class="row sbar"><button class="tbtn" id="rqBack">‹ Sourcing</button><span style="flex:1"></span></div>
-    <h1 style="margin:14px 0 4px">Sourcing request</h1><p class="small muted" style="margin:0 0 12px">${list.length} watch${list.length > 1 ? "es" : ""}. Client names aren't included, so it's safe to send to dealers and groups.</p>
+    <h1 style="margin:14px 0 4px">Sourcing request</h1><p class="small muted" style="margin:0 0 12px">${list.length} watch${list.length > 1 ? "es" : ""}. No client names are included.</p>
     <div class="rqimg" id="rqImg"><span class="small muted">Making the image…</span></div><p class="small muted" id="rqMiss" style="margin:6px 2px 0"></p>
     <div class="tsend" style="margin:12px 0 18px"><button class="btn" id="rqShareImg" disabled>Share image</button><a class="btn ghost" id="rqSave" style="justify-content:center;align-items:center">Save image</a></div>
-    <label for="rqTxt">Request text</label><textarea id="rqTxt" class="tb" rows="9"></textarea>
+    <label for="rqTxt">Request text</label><textarea id="rqTxt" class="tb" rows="7"></textarea>
     <label class="row small" style="gap:8px;margin:8px 2px 12px;align-items:center"><input type="checkbox" id="rqBudget" style="width:auto"> Include each client's budget as a target</label>
     <div class="tsend"><button class="btn" id="rqCopy">Copy text</button><button class="btn ghost" id="rqBoth" disabled>Share both</button></div>`;
     $("#sheet").classList.add("on"); $("#sheetBd").scrollTop = 0; $("#sheetBd").oninput = null; $("#sheetBd").onclick = null;

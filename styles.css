@@ -508,4 +508,7 @@ header.top{position:relative;top:auto;flex:none}
 #scroller{flex:1 1 auto;min-height:0;overflow-x:hidden;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior-y:contain}
 nav.tabs{position:relative;bottom:auto;left:auto;right:auto;flex:none}
 html:has(.sheet.on) #scroller{overflow:hidden}
-nav.tabs a{min-height:49px;padding:6px 0 3px}
+/* compact tab bar */
+nav.tabs{padding-bottom:max(calc(env(safe-area-inset-bottom) - 18px),6px)}
+nav.tabs a{min-height:0;padding:6px 0 2px;gap:2px;font-size:10px}
+nav.tabs a svg{width:22px;height:22px}

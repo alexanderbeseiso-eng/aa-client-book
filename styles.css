@@ -503,8 +503,9 @@ a.btn{display:inline-flex}
 /* app shell: only the content area scrolls, so the header and tab bar never move (fixes iOS tab bar drifting while scrolling) */
 html,body{height:100%}
 body{height:100%;overflow:hidden;padding-bottom:0}
-#app:not([hidden]){display:flex;flex-direction:column;height:100dvh;overflow:hidden}
+#app:not([hidden]){display:flex;flex-direction:column;position:fixed;inset:0;overflow:hidden}
 header.top{position:relative;top:auto;flex:none}
 #scroller{flex:1 1 auto;min-height:0;overflow-x:hidden;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior-y:contain}
 nav.tabs{position:relative;bottom:auto;left:auto;right:auto;flex:none}
 html:has(.sheet.on) #scroller{overflow:hidden}
+nav.tabs a{min-height:49px;padding:6px 0 3px}

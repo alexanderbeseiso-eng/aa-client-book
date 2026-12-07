@@ -694,7 +694,9 @@ document.querySelectorAll("#tabs a").forEach(a => a.addEventListener("pointerdow
   }
   async function loadImg(src) {
     if (!src) return null;
-    const bmp = async r => r && r.ok && /^image\//.test(r.headers.get("content-type") || "image/") ? await createImageBitmap(await r.blob()) : null;
+    // decode through an <img> rather than createImageBitmap: Safari sometimes hands back a blank bitmap for normal JPEGs
+    const decode = blob => new Promise(res => { const u = URL.createObjectURL(blob), i = new Image(); i.onload = () => res(i.naturalWidth ? i : null); i.onerror = () => res(null); i.src = u });
+    const bmp = async r => r && r.ok && /^image\//.test(r.headers.get("content-type") || "image/") ? await decode(await r.blob()) : null;
     try { const im = await bmp(await fetch(src, { mode: "cors", referrerPolicy: "no-referrer" })); if (im) return im } catch (e) { }
     // pasted links from other sites usually block this; fetch them through our own server instead
     try {
@@ -707,11 +709,11 @@ document.querySelectorAll("#tabs a").forEach(a => a.addEventListener("pointerdow
   function fit(x, t, max) { if (x.measureText(t).width <= max) return t; while (t.length > 1 && x.measureText(t + "…").width > max) t = t.slice(0, -1); return t.trimEnd() + "…" }
   // crop away the white/transparent border around a watch photo so the watches sit close together
   function trim(im) {
-    const k = Math.min(1, 360 / Math.max(im.width, im.height)), w = Math.max(1, Math.round(im.width * k)), h = Math.max(1, Math.round(im.height * k));
+    const iw = im.naturalWidth || im.width, ih = im.naturalHeight || im.height, k = Math.min(1, 360 / Math.max(iw, ih)), w = Math.max(1, Math.round(iw * k)), h = Math.max(1, Math.round(ih * k));
     const c = document.createElement("canvas"); c.width = w; c.height = h; const x = c.getContext("2d", { willReadFrequently: true }); x.drawImage(im, 0, 0, w, h);
     const d = x.getImageData(0, 0, w, h).data; let t = h, l = w, r = -1, b = -1;
     for (let y = 0; y < h; y++) for (let i = 0; i < w; i++) { const p = (y * w + i) * 4; if (d[p + 3] > 16 && (d[p] < 236 || d[p + 1] < 236 || d[p + 2] < 236)) { if (y < t) t = y; if (y > b) b = y; if (i < l) l = i; if (i > r) r = i } }
-    if (r < 0) return { im, sx: 0, sy: 0, sw: im.width, sh: im.height };
+    if (r < 0) return { im, sx: 0, sy: 0, sw: iw, sh: ih };
     const m = 2; l = Math.max(0, l - m); t = Math.max(0, t - m); r = Math.min(w - 1, r + m); b = Math.min(h - 1, b + m);
     return { im, sx: l / k, sy: t / k, sw: (r - l + 1) / k, sh: (b - t + 1) / k };
   }

@@ -88,15 +88,15 @@ async function loadAll() {
   clients = c.data; tl = new Map(); (t.data || []).forEach(x => { if (!tl.has(x.client_id)) tl.set(x.client_id, []); tl.get(x.client_id).push(x) });
   settings = Object.fromEntries((st.data || []).map(x => [x.key, x.value]));
   shopList = s.data || []; shop = new Map(shopList.filter(x => x.email).map(x => [x.email.toLowerCase(), x]));
-  banner(""); saveCache(); renderAll(); if (openId) refreshOpen(); loadSourcing(); loadStock();
+  banner(""); saveCache(); renderAll(); if (openId) refreshOpen(); loadSourcing(); loadStock(); loadAppts();
 }
 let reloadT;
-function subscribe() { sb.channel("book").on("postgres_changes", { event: "*", schema: "public", table: "clients" }, () => { clearTimeout(reloadT); reloadT = setTimeout(loadAll, 400) }).on("postgres_changes", { event: "*", schema: "public", table: "sourcing" }, () => loadSourcing()).on("postgres_changes", { event: "*", schema: "public", table: "stock" }, () => loadStock()).on("postgres_changes", { event: "*", schema: "public", table: "timeline" }, () => { clearTimeout(reloadT); reloadT = setTimeout(loadAll, 400) }).subscribe() }
+function subscribe() { sb.channel("book").on("postgres_changes", { event: "*", schema: "public", table: "clients" }, () => { clearTimeout(reloadT); reloadT = setTimeout(loadAll, 400) }).on("postgres_changes", { event: "*", schema: "public", table: "sourcing" }, () => loadSourcing()).on("postgres_changes", { event: "*", schema: "public", table: "stock" }, () => loadStock()).on("postgres_changes", { event: "*", schema: "public", table: "appointments" }, () => { clearTimeout(apptT); apptT = setTimeout(loadAppts, 300) }).on("postgres_changes", { event: "*", schema: "public", table: "timeline" }, () => { clearTimeout(reloadT); reloadT = setTimeout(loadAll, 400) }).subscribe() }
 addEventListener("online", loadAll);
 document.addEventListener("visibilitychange", () => { if (!document.hidden && me) loadAll() });
 
 /* ---------- render ---------- */
-function renderAll() { renderBoard(); renderList(); if (typeof renderSource === "function") renderSource(); if (typeof renderStock === "function") renderStock(); renderShopExtra(); renderProfile(); renderToday(); renderSettings(); $("#fcount").textContent = clients.filter(needsFollow).length }
+function renderAll() { if (typeof renderCal === "function") renderCal(); renderBoard(); renderList(); if (typeof renderSource === "function") renderSource(); if (typeof renderStock === "function") renderStock(); renderShopExtra(); renderProfile(); renderToday(); renderSettings(); $("#fcount").textContent = clients.filter(needsFollow).length }
 function filtered() { const o = $("#ownF").value; return clients.filter(c => (!o || c.owner === o) && (!onlyFollow || needsFollow(c))) }
 function card(c) { const v = value(c), f = needsFollow(c); return `<div class="cc" draggable="true" data-id="${c.id}"><div class="n">${esc(name(c))}</div><div class="w">${esc(c.watch_name ? [c.watch_name, c.reference].filter(Boolean).join(" · ") : (c.watch_requested || "No watch named"))}</div><div class="m"><button class="chip st" data-move="${c.id}">${esc(c.status)} ▾</button>${v.v ? `<span class="chip s">${money(v.v)}${v.est ? " est" : ""}</span>` : ""}${f ? '<span class="chip f">Follow up</span>' : ""}<span class="chip">${esc(c.owner)}</span>${mailChip(c)}</div></div>` }
 function renderBoard() {
@@ -109,7 +109,7 @@ function renderList() {
   const q = $("#q").value.toLowerCase().trim(), s = $("#stF").value, m = mailMode;
   const sub = c => { const x = shopFor(c); return !!(x && x.marketing_state === "SUBSCRIBED") };
   const list = filtered().filter(c => (!s || c.status === s) && (!m || (m === "sub" ? sub(c) : !sub(c))) && (!q || Object.values(c).join(" ").toLowerCase().includes(q))).sort((a, b) => (lastTouch(b) || 0) - (lastTouch(a) || 0));
-  $("#clist").innerHTML = list.length ? list.map(c => { const w = c.watch_name ? [c.watch_name, c.reference].filter(Boolean).join(" · ") : (c.watch_requested || ""); return `<button class="irow" data-id="${c.id}"><span class="av ${avClass(c)}">${esc(initials(c))}</span><span class="it"><span class="in"><b>${esc(name(c))}</b>${needsFollow(c) ? '<span class="chip f">Follow up</span>' : ""}${sub(c) ? '<span class="dot" title="On email list"></span>' : ""}</span><span class="is">${esc([c.status, w].filter(Boolean).join(" · "))}</span></span><span class="ia">${esc(ago(lastTouch(c)).replace(" ago", "").replace("No contact logged", "—"))}<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg></span></button>` }).join("") : `<div class="empty">${m === "sub" && !shopList.length ? "No Shopify data yet. Tap Sync Shopify." : "No clients match."}</div>`;
+  $("#clist").innerHTML = list.length ? list.map(c => { const w = c.watch_name ? [c.watch_name, c.reference].filter(Boolean).join(" · ") : (c.watch_requested || ""); return `<div class="irow crow" role="button" tabindex="0" data-id="${c.id}"><span class="av ${avClass(c)}">${esc(initials(c))}</span><span class="it"><span class="in"><b>${esc(name(c))}</b>${needsFollow(c) ? '<span class="chip f">Follow up</span>' : ""}${sub(c) ? '<span class="dot" title="On email list"></span>' : ""}</span><span class="is">${esc([c.status, w].filter(Boolean).join(" · "))}</span></span><span class="ia">${esc(ago(lastTouch(c)).replace(" ago", "").replace("No contact logged", "—"))}</span><button type="button" class="more" data-more="${c.id}" aria-label="More for ${esc(name(c))}"><svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg></button></div>` }).join("") : `<div class="empty">${m === "sub" && !shopList.length ? "No Shopify data yet. Tap Sync Shopify." : "No clients match."}</div>`;
 }
 let mailMode = "";
 const initials = c => (((c.first_name || "")[0] || "") + ((c.last_name || "")[0] || "")).toUpperCase() || (name(c)[0] || "?").toUpperCase();
@@ -157,11 +157,12 @@ function openClient(c) {
   $("#sheetBd").innerHTML = `<div class="row sbar"><button class="tbtn" id="closeS">Close</button><span style="flex:1"></span><button class="btn pill" id="saveS">Save</button></div>
   <div class="chead"><span class="av big ${avClass(c)}">${esc(initials(c))}</span><h1>${esc(name(c))}</h1>${w ? `<p class="cw">${esc(w)}${specLine(c) ? `<span> · ${esc(specLine(c))}</span>` : ""}</p>` : ""}
   <div class="cmeta"><span class="chip st">${esc(c.status)}</span><span class="chip">${esc(ago(lastTouch(c)))}</span>${needsFollow(c) ? '<span class="chip f">Follow up</span>' : ""}${shopLine}</div></div>
-  <div class="acts">${act(c.phone && "sms:" + digits(c.phone), '<path d="M4 5h16v11H8l-4 4z"/>', "Text")}${act(c.phone && "tel:" + digits(c.phone), '<path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/>', "Call")}${c.email ? `<button type="button" class="act" id="mailBtn"><span><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3.5 6 8.5 7 8.5-7"/></svg></span>Email</button>` : act("", '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3.5 6 8.5 7 8.5-7"/>', "Email")}<button type="button" class="act" id="tplBtn"><span><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h10M4 18h7"/><path d="m15 15 2 2 4-4"/></svg></span>Templates</button><button type="button" class="act" id="agBtn"><span><svg viewBox="0 0 24 24"><path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5M10 13h6M10 17h4"/></svg></span>Agreement</button><button type="button" class="act" id="revBtn"><span><svg viewBox="0 0 24 24"><path d="M12 3l2.6 5.4 5.9.8-4.3 4.1 1 5.8L12 16.4 6.8 19.1l1-5.8L3.5 9.2l5.9-.8z"/></svg></span>${c.review_requested_at ? "Asked ✓" : "Review"}</button></div>
+  <div class="acts">${act(c.phone && "sms:" + digits(c.phone), '<path d="M4 5h16v11H8l-4 4z"/>', "Text")}${act(c.phone && "tel:" + digits(c.phone), '<path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/>', "Call")}${c.email ? `<button type="button" class="act" id="mailBtn"><span><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3.5 6 8.5 7 8.5-7"/></svg></span>Email</button>` : act("", '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3.5 6 8.5 7 8.5-7"/>', "Email")}<button type="button" class="act" id="bookBtn"><span><svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4M12 13v5M9.5 15.5h5"/></svg></span>Book</button><button type="button" class="act" id="tplBtn"><span><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h10M4 18h7"/><path d="m15 15 2 2 4-4"/></svg></span>Templates</button><button type="button" class="act" id="agBtn"><span><svg viewBox="0 0 24 24"><path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5M10 13h6M10 17h4"/></svg></span>Agreement</button><button type="button" class="act" id="revBtn"><span><svg viewBox="0 0 24 24"><path d="M12 3l2.6 5.4 5.9.8-4.3 4.1 1 5.8L12 16.4 6.8 19.1l1-5.8L3.5 9.2l5.9-.8z"/></svg></span>${c.review_requested_at ? "Asked ✓" : "Review"}</button></div>
+  ${clientApptsHtml(c)}
   ${GROUPS.map(([g, fs], gi) => `<details class="grp" ${gi < 2 ? "open" : ""}><summary>${g}</summary><div class="grid2">${fs.map(f => field(f, c)).join("")}</div></details>`).join("")}
   <details class="grp"><summary>Timeline <span class="cnt">${items.length}</span></summary>
   <div class="tladd"><div class="grid2"><div><label for="tlT">Type</label><select id="tlT"><option>Call</option><option>Text</option><option>Email</option><option>Met in person</option><option>Quote sent</option><option>Note</option></select></div><div><label for="tlD">Date</label><input id="tlD" type="date" value="${today()}"></div></div><label for="tlX">What happened</label><textarea id="tlX" style="min-height:60px"></textarea><button class="btn ghost wide" id="tlAdd">Add to timeline</button></div>
-  <ul class="tl" id="tlList">${items.map(x => `<li><div class="d">${esc(x.happened_on)} · ${esc(x.kind)}${x.created_by ? " · " + esc(String(x.created_by).split("@")[0]) : ""}</div>${esc(x.body)}</li>`).join("") || '<li class="muted">No entries yet.</li>'}</ul></details>
+  ${askBook === c.id ? bookPromptHtml(c) : ""}<ul class="tl" id="tlList">${items.map(x => `<li><div class="d">${esc(x.happened_on)} · ${esc(x.kind)}${x.created_by ? " · " + esc(String(x.created_by).split("@")[0]) : ""}</div>${esc(x.body)}</li>`).join("") || '<li class="muted">No entries yet.</li>'}</ul></details>
   <button class="btn ghost wide danger" id="delC">Delete client</button>
   <p class="small muted" id="saveMsg" style="margin-top:14px;text-align:center"></p>`;
   $("#sheet").classList.add("on"); $("#sheetBd").scrollTop = 0;
@@ -169,8 +170,9 @@ function openClient(c) {
   $("#sheetBd").onclick = null;
   $("#closeS").onclick = closeSheet; $("#saveS").onclick = saveClient;
   if ($("#mailBtn")) $("#mailBtn").onclick = () => composeSheet(c);
+  $("#bookBtn").onclick = () => apptSheet({ client: c, back: () => openClient(byId(c.id) || c) }); wireClientAppts(c); if (askBook === c.id) { askBook = null; const d = $("#tlList")?.closest("details"); if (d) d.open = true }
   $("#tplBtn").onclick = () => tplSheet(c); $("#agBtn").onclick = () => agreementSheet(c); $("#revBtn").onclick = () => reviewSheet(c);
-  $("#tlAdd").onclick = async () => { const t = $("#tlX").value.trim(); if (!t) return; const b = $("#tlAdd"); b.disabled = true; const { error } = await sb.from("timeline").insert({ client_id: c.id, happened_on: $("#tlD").value || today(), kind: $("#tlT").value, body: t }); b.disabled = false; if (error) { toast("Couldn't add: " + error.message); return } $("#tlX").value = ""; toast("Added to timeline"); await loadAll() };
+  $("#tlAdd").onclick = async () => { const t = $("#tlX").value.trim(); if (!t) return; const b = $("#tlAdd"); b.disabled = true; const { error } = await sb.from("timeline").insert({ client_id: c.id, happened_on: $("#tlD").value || today(), kind: $("#tlT").value, body: t }); b.disabled = false; if (error) { toast("Couldn't add: " + error.message); return } $("#tlX").value = ""; toast("Added to timeline"); askBook = c.id; await loadAll(); if (askBook === c.id && openId === c.id && !dirty) openClient(byId(c.id) || c) };
   $("#delC").onclick = () => { const b = $("#delC"); if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = "Tap again to delete permanently"; return } sb.from("clients").delete().eq("id", c.id).then(({ error }) => { if (error) toast(error.message); else { $("#sheet").classList.remove("on"); openId = null; toast("Client deleted"); loadAll() } }) };
 }
 function refreshOpen() { const c = clients.find(x => x.id === openId); if (c && !dirty && $("#sheet").classList.contains("on") && $("#sheetBd #saveS")) { const bd = $("#sheetBd"), y = bd.scrollTop, f = document.activeElement && document.activeElement.id; openClient(c); bd.scrollTop = y; if (f && $("#" + f)) $("#" + f).focus({ preventScroll: true }) } }
@@ -184,6 +186,7 @@ async function saveClient() {
   if (error) { $("#saveMsg").textContent = "Couldn't save: " + error.message; return }
   if (before && before.status !== patch.status) await sb.from("timeline").insert({ client_id: openId, kind: "Stage", body: "Moved to " + patch.status });
   dirty = false; $("#sheet").classList.remove("on"); openId = null; toast("✓ Saved " + (draft.first_name || "client")); loadAll();
+  if (before && (before.birthday !== patch.birthday || before.owner !== patch.owner || before.first_name !== patch.first_name || before.last_name !== patch.last_name)) gcalCall("sync").then(() => { }, () => { });
   if (before && before.status !== "Bought" && patch.status === "Bought") setTimeout(() => reviewSheet({ ...before, ...patch }, true), 450);
 }
 async function moveStage(id, stage) {
@@ -206,7 +209,8 @@ $("#board").addEventListener("click", e => { const m = e.target.closest("[data-m
 $("#board").addEventListener("dragstart", e => { const c = e.target.closest(".cc"); if (c) e.dataTransfer.setData("text/plain", c.dataset.id) });
 $("#board").addEventListener("dragover", e => { const col = e.target.closest(".col"); if (col) { e.preventDefault(); $$(".col.drop").forEach(x => x !== col && x.classList.remove("drop")); col.classList.add("drop") } });
 $("#board").addEventListener("drop", e => { const col = e.target.closest(".col"); $$(".col.drop").forEach(x => x.classList.remove("drop")); if (!col) return; e.preventDefault(); moveStage(e.dataTransfer.getData("text/plain"), col.dataset.s) });
-$("#clist").addEventListener("click", e => { const t = e.target.closest("[data-id]"); if (t) openClient(byId(t.dataset.id)) });
+$("#clist").addEventListener("click", e => { const m = e.target.closest("[data-more]"); if (m) { e.stopPropagation(); clientMenu(byId(m.dataset.more)); return } const t = e.target.closest("[data-id]"); if (t) openClient(byId(t.dataset.id)) });
+$("#clist").addEventListener("keydown", e => { if ((e.key === "Enter" || e.key === " ") && e.target.matches(".crow")) { e.preventDefault(); openClient(byId(e.target.dataset.id)) } });
 $("#mailF").addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; mailMode = b.dataset.m; $$("#mailF button").forEach(x => x.classList.toggle("on", x === b)); renderList(); renderShopExtra() });
 $("#stF").innerHTML = '<option value="">All stages</option>' + STAGES.map(s => `<option>${s}</option>`).join("");
 ["#q", "#stF"].forEach(s => $(s).addEventListener("input", () => { renderList(); renderShopExtra() }));
@@ -243,7 +247,7 @@ $("#exportBtn").onclick = () => {
 };
 
 /* ---------- routing, stacked tables, offline ---------- */
-function route() { const v = (location.hash || "#card").slice(1); const alias = { email: "clients", profile: "card" }; if (v === "email") { mailMode = "sub"; $$("#mailF button").forEach(x => x.classList.toggle("on", x.dataset.m === "sub")); renderList(); renderShopExtra() } cur = alias[v] || (["card", "pipeline", "source", "stock", "clients"].includes(v) ? v : "card"); $$(".view").forEach(x => x.classList.toggle("on", x.id === "v-" + cur)); $$("#tabs a").forEach(a => a.classList.toggle("on", a.dataset.v === cur)); if (!dirty) { $("#sheet").classList.remove("on"); openId = null } const sc = $("#scroller"); if (sc) sc.scrollTop = 0 }
+function route() { let v = (location.hash || "#card").slice(1); if (v.includes("?")) { const [h, qs] = v.split("?"); v = h; const g = new URLSearchParams(qs).get("gcal"); if (g) gcalReturn(g); history.replaceState(null, "", "#" + h) } const alias = { email: "clients", profile: "card" }; if (v === "email") { mailMode = "sub"; $$("#mailF button").forEach(x => x.classList.toggle("on", x.dataset.m === "sub")); renderList(); renderShopExtra() } cur = alias[v] || (["card", "pipeline", "source", "stock", "clients", "calendar"].includes(v) ? v : "card"); $$(".view").forEach(x => x.classList.toggle("on", x.id === "v-" + cur)); $$("#tabs a").forEach(a => a.classList.toggle("on", a.dataset.v === cur)); if (!dirty) { $("#sheet").classList.remove("on"); openId = null } const sc = $("#scroller"); if (sc) sc.scrollTop = 0 }
 addEventListener("hashchange", route); route();
 new MutationObserver(() => { for (const c of document.querySelectorAll(".stack td:not([data-l])")) { let i = 0, p = c; while (p = p.previousElementSibling) i += p.colSpan; c.dataset.l = c.closest("table").rows[0].cells[i]?.textContent || "" } }).observe(document.body, { childList: true, subtree: true });
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").then(r => r.update()).catch(() => { });
@@ -598,15 +602,17 @@ function todayItems() {
     const bd = bdayNext(c.birthday); if (bd && bd - now < 7 * day && !sentThis(c, /Birthday/, now - 30 * day)) out.push({ c, k: "bday", t: `${first(c)}'s birthday`, s: bd.toLocaleDateString("en-US", { month: "short", day: "numeric" }) });
     if (c.status === "Sourcing") { const s = sourcing.get(c.id) || {}, ds = Object.values(s.steps || {}).map(dval).filter(Boolean), lastS = ds.length ? Math.max(...ds) : dval(s.started_at) || lastTouch(c); if (lastS && now - lastS > 5 * day) out.push({ c, k: "stall", t: `${first(c)}'s sourcing has stalled`, s: `No progress in ${Math.floor((now - lastS) / day)} days` }) }
   }
+  const t0 = new Date(); t0.setHours(0, 0, 0, 0); const t1 = +t0 + day;
+  for (const a of appts) { const s = Date.parse(a.starts_at); if (a.status === "Scheduled" && s >= +t0 && s < t1) { const c = byId(a.client_id); out.unshift({ c: c || { id: a.id, first_name: "" }, a, k: "appt", t: apptTitle(a), s: [fmtTime(a.starts_at), ownerName(a.owner_email), a.location].filter(Boolean).join(" · ") }) } }
   return out;
 }
 function renderToday() {
   const box = $("#today"); if (!box) return; const items = todayItems(), f = clients.filter(needsFollow).length;
-  box.innerHTML = items.length || f ? `<h3 class="ghead">Today · ${items.length + (f ? 1 : 0)}</h3><div class="ilist">${f ? `<button class="irow" data-today="follow"><span class="av a1">${f}</span><span class="it"><span class="in"><b>${f} client${f === 1 ? "" : "s"} need a follow-up</b></span><span class="is">No contact in 7+ days</span></span><span class="ia"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2"><path d="m9 6 6 6-6 6"/></svg></span></button>` : ""}${items.map((x, i) => `<button class="irow" data-ti="${i}"><span class="av ${x.k === "review" ? "a1" : x.k === "stall" ? "a3" : avClass(x.c)}">${x.k === "review" ? "★" : x.k === "bday" ? "🎂" : esc(initials(x.c))}</span><span class="it"><span class="in"><b>${esc(x.t)}</b></span><span class="is">${esc(x.s)}</span></span><span class="ia">${x.k === "stall" ? "Open" : "Send"}</span></button>`).join("")}</div><h3 class="ghead">All clients</h3>` : "";
+  box.innerHTML = items.length || f ? `<h3 class="ghead">Today · ${items.length + (f ? 1 : 0)}</h3><div class="ilist">${f ? `<button class="irow" data-today="follow"><span class="av a1">${f}</span><span class="it"><span class="in"><b>${f} client${f === 1 ? "" : "s"} need a follow-up</b></span><span class="is">No contact in 7+ days</span></span><span class="ia"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2"><path d="m9 6 6 6-6 6"/></svg></span></button>` : ""}${items.map((x, i) => `<button class="irow" data-ti="${i}"><span class="av ${x.k === "review" ? "a1" : x.k === "stall" ? "a3" : avClass(x.c)}">${x.k === "review" ? "★" : x.k === "bday" ? "🎂" : x.k === "appt" ? "🗓" : esc(initials(x.c))}</span><span class="it"><span class="in"><b>${esc(x.t)}</b></span><span class="is">${esc(x.s)}</span></span><span class="ia">${x.k === "stall" || x.k === "appt" ? "Open" : "Send"}</span></button>`).join("")}</div><h3 class="ghead">All clients</h3>` : "";
   box.onclick = e => {
     if (e.target.closest("[data-today=follow]")) { $("#followBtn").click(); return }
     const r = e.target.closest("[data-ti]"); if (!r) return; const x = items[+r.dataset.ti];
-    if (x.k === "review") reviewSheet(x.c); else if (x.k === "stall") openSource(x.c); else { tplSheet(x.c); setTimeout(() => { const d = $$("#sheetBd details.tpl")[TPL.findIndex(t => t.id === x.k)]; if (d) { d.open = true; d.scrollIntoView({ block: "center" }) } }, 60) }
+    if (x.k === "appt") apptSheet({ appt: x.a }); else if (x.k === "review") reviewSheet(x.c); else if (x.k === "stall") openSource(x.c); else { tplSheet(x.c); setTimeout(() => { const d = $$("#sheetBd details.tpl")[TPL.findIndex(t => t.id === x.k)]; if (d) { d.open = true; d.scrollIntoView({ block: "center" }) } }, 60) }
   };
 }
 function renderSettings() {
@@ -775,3 +781,183 @@ document.querySelectorAll("#tabs a").forEach(a => a.addEventListener("pointerdow
     } catch (e) { $("#rqImg").innerHTML = `<span class="small muted">Couldn't make the image: ${esc(e.message || String(e))}</span>` }
   }
 })();
+
+/* ---------- calendar: appointments, birthdays, Google Calendar sync ---------- */
+let appts = [], apptT, members = [], gstat = null, calMode = "agenda", calPast = false, askBook = null;
+const KINDS = [["Call", "Call", 30, "Phone or FaceTime"], ["Viewing", "Viewing", 60, "Where you're meeting"], ["Delivery", "Delivery", 60, "Handoff location"], ["Follow-up", "Follow-up", 15, ""]];
+const KLONG = { Call: "Call", Viewing: "Viewing", Delivery: "Delivery", "Follow-up": "Follow-up", Other: "Appointment" };
+const kdef = k => KINDS.find(x => x[0] === k) || KINDS[0];
+const myEmail = () => String(me?.email || "").toLowerCase();
+const ownerName = e => (members.find(m => m.email.toLowerCase() === String(e || "").toLowerCase()) || {}).display_name || String(e || "").split("@")[0];
+const ownerEmail = dn => ((members.find(m => m.display_name === dn) || {}).email || "").toLowerCase();
+const fmtTime = iso => new Date(iso).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
+const fmtDay = d => new Date(d).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" });
+const localDate = d => new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10);
+const hhmm = d => String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0");
+const durMin = a => Math.round((Date.parse(a.ends_at) - Date.parse(a.starts_at)) / 6e4);
+const durLabel = m => m >= 60 ? (m % 60 ? `${Math.floor(m / 60)}h ${m % 60}m` : `${m / 60} hr`) : `${m} min`;
+function apptTitle(a) { if (a.title) return a.title; const c = byId(a.client_id); return c ? `${KLONG[a.kind] || "Appointment"} with ${first(c)}` : (KLONG[a.kind] || "Appointment") }
+function dayLabel(t) { const d = new Date(t); d.setHours(0, 0, 0, 0); const n = new Date(); n.setHours(0, 0, 0, 0); const diff = Math.round((d - n) / 864e5); return diff === 0 ? "Today" : diff === 1 ? "Tomorrow" : diff === -1 ? "Yesterday" : d.toLocaleDateString("en-US", { weekday: "long", month: "short", day: "numeric", ...(d.getFullYear() !== n.getFullYear() ? { year: "numeric" } : {}) }) }
+function agoShort(iso) { const m = Math.round((Date.now() - Date.parse(iso)) / 6e4); return m < 1 ? "just now" : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} hr ago` : fmtDay(iso) }
+async function gcalCall(action, extra = {}) { const { data, error } = await sb.functions.invoke("gcal", { body: { action, ...extra } }); if (error) throw error; return data }
+function gcalReturn(g) { setTimeout(() => { toast({ connected: "✓ Google Calendar connected. Your birthdays and appointments are syncing.", denied: "Google access wasn't granted.", expired: "That sign-in link expired. Tap Connect again.", failed: "Couldn't connect Google. Try again." }[g] || "Google Calendar"); if (me) gcalStatus() }, 900) }
+async function gcalStatus() { try { gstat = await gcalCall("status") } catch (e) { gstat = null } renderGcalBar() }
+
+async function loadAppts() {
+  if (!members.length) { const { data } = await sb.from("members").select("email,display_name"); members = data || []; $("#calOwn").innerHTML = '<option value="">Everyone</option>' + members.map(m => `<option value="${esc(m.email.toLowerCase())}">${esc(m.display_name)}${m.email.toLowerCase() === myEmail() ? " (you)" : ""}</option>`).join("") }
+  if (!gstat) gcalStatus();
+  const { data, error } = await sb.from("appointments").select("*").gte("starts_at", new Date(Date.now() - 180 * 864e5).toISOString()).order("starts_at");
+  if (error) return;
+  appts = data || []; renderCal(); renderToday();
+  if (openId && $("#cAppts")) { const c = byId(openId); if (c) { $("#cAppts").outerHTML = clientApptsHtml(c); wireClientAppts(c) } }
+}
+
+function syncChip(a) { if (a.owner_email !== myEmail()) return ""; if (a.sync_state === "error") return `<span class="chip f" title="${esc(a.sync_error || "")}">Not on Google</span>`; return "" }
+function apptRow(a, withDate) {
+  const c = byId(a.client_id), when = withDate ? `<b>${esc(new Date(a.starts_at).toLocaleDateString("en-US", { month: "short", day: "numeric" }))}</b><span>${esc(fmtTime(a.starts_at))}</span>` : `<b>${esc(fmtTime(a.starts_at))}</b><span>${esc(durLabel(durMin(a)))}</span>`;
+  const sub = [a.title ? (c ? (withDate ? "" : name(c) + " · ") + KLONG[a.kind] : KLONG[a.kind]) : "", ownerName(a.owner_email), a.location].filter(Boolean).join(" · ");
+  return `<button class="irow arow ${a.status !== "Scheduled" ? "dim" : ""}" data-appt="${a.id}"><span class="atime">${when}</span><span class="it"><span class="in"><b>${esc(apptTitle(a))}</b>${a.status !== "Scheduled" ? `<span class="chip">${esc(a.status)}</span>` : ""}${a.invite_client ? '<span class="chip mail">Invited</span>' : ""}</span><span class="is">${esc(sub)}</span></span>${syncChip(a)}</button>`;
+}
+function renderGcalBar() {
+  const b = $("#gcalBar"); if (!b) return; const g = gstat;
+  if (!g) { b.innerHTML = ""; return }
+  if (!g.configured) b.innerHTML = `<div class="gbar"><span class="gdot off"></span><span class="gt"><b>Google Calendar sync isn't on yet</b><span>Booking works now. Sync starts once the Google keys are added in Supabase.</span></span></div>`;
+  else if (!g.connected) b.innerHTML = `<div class="gbar"><span class="gdot off"></span><span class="gt"><b>Connect your Google Calendar</b><span>Your appointments and your clients' birthdays sync both ways.</span></span><button class="btn pill" id="gConn">Connect</button></div>`;
+  else b.innerHTML = `<div class="gbar"><span class="gdot ${g.last_error ? "bad" : ""}"></span><span class="gt"><b>${g.last_error ? "Google sync needs attention" : "Synced with Google"}</b><span>${esc(g.last_error || [g.google_email, g.last_sync_at && agoShort(g.last_sync_at)].filter(Boolean).join(" · "))}</span></span><button class="ic" id="gSync">Sync</button><button class="ic icon" id="gMenu" aria-label="Google Calendar options"><svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg></button></div>`;
+  const conn = async () => { try { const d = await gcalCall("start"); if (d?.url) location.href = d.url; else toast(d?.error === "google_not_configured" ? "Add the Google keys in Supabase first" : "Couldn't start: " + (d?.error || "unknown")) } catch (e) { toast("Couldn't reach the server") } };
+  if ($("#gConn")) $("#gConn").onclick = conn;
+  if ($("#gSync")) $("#gSync").onclick = async e => { const x = e.currentTarget; x.disabled = true; x.textContent = "Syncing…"; try { const r = await gcalCall("sync"); toast(`✓ Synced${r.pulled ? ` · ${r.pulled} change${r.pulled === 1 ? "" : "s"} from Google` : ""}`) } catch (er) { toast("Sync failed") } x.disabled = false; x.textContent = "Sync"; gcalStatus(); loadAppts() };
+  if ($("#gMenu")) $("#gMenu").onclick = () => {
+    $("#sheetBd").innerHTML = `<h2>Google Calendar</h2><p class="small muted" style="margin:4px 0 0">Connected as ${esc(g.google_email || myEmail())}. Each person connects their own Google account.</p><div class="mlist"><button class="btn ghost" data-g="re">Reconnect</button><button class="btn ghost danger" data-g="off">Disconnect</button><button class="btn ghost" data-g="x">Cancel</button></div>`;
+    $("#sheet").classList.add("on"); $("#sheetBd").oninput = null;
+    $("#sheetBd").onclick = async e => { const k = e.target.closest("[data-g]")?.dataset.g; if (!k) return; if (k === "x") { $("#sheet").classList.remove("on"); return } if (k === "re") { conn(); return }
+      const btn = e.target.closest("[data-g]"); if (!btn.dataset.sure) { btn.dataset.sure = 1; btn.textContent = "Tap again: removes the birthday events and stops syncing"; return }
+      btn.disabled = true; try { await gcalCall("disconnect"); toast("Google Calendar disconnected") } catch (er) { toast("Couldn't disconnect") } $("#sheet").classList.remove("on"); gcalStatus(); loadAppts() };
+  };
+}
+function renderCal() {
+  const box = $("#calList"); if (!box || !me) return;
+  renderGcalBar();
+  $("#calTools").style.display = calMode === "agenda" ? "" : "none";
+  if (calMode === "bdays") { box.innerHTML = bdaysHtml(); return }
+  const own = $("#calOwn").value, t0 = new Date(); t0.setHours(0, 0, 0, 0);
+  const items = appts.filter(a => a.status !== "Cancelled" && (!own || a.owner_email === own) && (calPast ? Date.parse(a.starts_at) < +t0 : Date.parse(a.ends_at) >= +t0)).map(a => ({ t: Date.parse(a.starts_at), a }));
+  if (!calPast) for (const c of clients) { if (own && ownerEmail(c.owner) !== own) continue; const b = bdayNext(c.birthday); if (b && b - t0 < 60 * 864e5) items.push({ t: +b, c }) }
+  items.sort((x, y) => (calPast ? y.t - x.t : x.t - y.t) || (x.c ? -1 : 1));
+  const groups = new Map(); for (const x of items) { const k = new Date(x.t).toDateString(); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(x) }
+  box.innerHTML = items.length ? [...groups.values()].map(g => `<h3 class="ghead">${esc(dayLabel(g[0].t))}</h3><div class="ilist">${g.map(x => x.a ? apptRow(x.a) : `<button class="irow" data-bday="${x.c.id}"><span class="atime"><b class="cake">🎂</b></span><span class="it"><span class="in"><b>${esc(name(x.c))}'s birthday</b></span><span class="is">${esc([x.c.owner, watchOf(x.c) !== "watch" ? watchOf(x.c) : ""].filter(Boolean).join(" · "))}</span></span><span class="ia tint">Send</span></button>`).join("")}</div>`).join("")
+    : `<div class="empty">${calPast ? "No past appointments." : "Nothing booked. Tap + to book a call, viewing, delivery or follow-up."}</div>`;
+}
+function bdaysHtml() {
+  const t0 = new Date(); t0.setHours(0, 0, 0, 0);
+  const list = clients.map(c => ({ c, b: bdayNext(c.birthday) })).filter(x => x.b).sort((x, y) => x.b - y.b);
+  const missing = clients.length - list.length;
+  const rows = list.map(({ c, b }) => { const d = Math.round((b - t0) / 864e5); return `<button class="irow" data-bday="${c.id}"><span class="atime"><b>${esc(b.toLocaleDateString("en-US", { month: "short", day: "numeric" }))}</b><span>${d === 0 ? "Today" : d === 1 ? "Tomorrow" : `in ${d} days`}</span></span><span class="it"><span class="in"><b>${esc(name(c))}</b></span><span class="is">${esc(c.owner)}</span></span><span class="ia">${d < 7 ? '<span class="tint">Send</span>' : ""}</span></button>` }).join("");
+  return (list.length ? `<div class="ilist">${rows}</div>` : '<div class="empty">No client birthdays saved yet.</div>') + (missing > 0 ? `<p class="small muted" style="margin:12px 4px">${missing} client${missing === 1 ? " doesn't" : "s don't"} have a birthday saved. Add it under Preferences on their profile and it goes on the owner's Google Calendar every year.</p>` : "");
+}
+function openTpl(c, k) { tplSheet(c); setTimeout(() => { const d = $$("#sheetBd details.tpl")[TPL.findIndex(t => t.id === k)]; if (d) { d.open = true; d.scrollIntoView({ block: "center" }) } }, 60) }
+
+$("#calSeg").addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; calMode = b.dataset.m; $$("#calSeg button").forEach(x => x.classList.toggle("on", x === b)); renderCal() });
+$("#calOwn").addEventListener("change", renderCal);
+$("#calPast").onclick = e => { calPast = !calPast; e.currentTarget.classList.toggle("on", calPast); renderCal() };
+$("#calAdd").onclick = () => apptSheet({});
+$("#calList").addEventListener("click", e => { const a = e.target.closest("[data-appt]"); if (a) { apptSheet({ appt: appts.find(x => x.id === a.dataset.appt) }); return } const b = e.target.closest("[data-bday]"); if (b) { const c = byId(b.dataset.bday); if (c) openTpl(c, "bday") } });
+addEventListener("hashchange", () => { if (location.hash.startsWith("#calendar") && me) { gcalStatus(); loadAppts() } });
+
+/* client profile: appointments list + "book a follow-up?" after a note */
+function clientApptsHtml(c) {
+  const now = Date.now(), mine = appts.filter(a => a.client_id === c.id && a.status !== "Cancelled");
+  const up = mine.filter(a => Date.parse(a.ends_at) >= now), past = mine.filter(a => Date.parse(a.ends_at) < now).slice(-2).reverse();
+  if (!up.length && !past.length) return '<div id="cAppts"></div>';
+  return `<div id="cAppts">${up.length ? `<h3 class="ghead">Upcoming</h3><div class="ilist">${up.map(a => apptRow(a, true)).join("")}</div>` : ""}${past.length ? `<h3 class="ghead">Past appointments</h3><div class="ilist">${past.map(a => apptRow(a, true)).join("")}</div>` : ""}</div>`;
+}
+function wireClientAppts(c) {
+  const back = () => openClient(byId(c.id) || c);
+  const box = $("#cAppts"); if (box) box.onclick = e => { const r = e.target.closest("[data-appt]"); if (r) apptSheet({ appt: appts.find(x => x.id === r.dataset.appt), back }) };
+  const ask = $("#bookAsk"); if (ask) ask.onclick = e => { const b = e.target.closest("[data-bk]"); if (!b) return; if (!b.dataset.bk) { ask.remove(); return } apptSheet({ client: c, kind: b.dataset.bk, back }) };
+}
+function bookPromptHtml(c) { return `<div class="sprompt" id="bookAsk"><b>Book a follow-up with ${esc(first(c))}?</b><div class="bkrow">${KINDS.map(([k, l]) => `<button type="button" class="btn ghost" data-bk="${k}">${l}</button>`).join("")}</div><button type="button" class="tbtn" data-bk="" style="margin-top:6px">Not now</button></div>` }
+
+/* client list ••• menu */
+function clientMenu(c) {
+  if (!c) return; const d = digits(c.phone);
+  $("#sheetBd").innerHTML = `<h2 style="margin-top:10px">${esc(name(c))}</h2><p class="small muted" style="margin:2px 0 0">${esc([c.status, c.watch_name || c.watch_requested].filter(Boolean).join(" · "))}</p><div class="mlist"><button class="btn" data-a="book">Book appointment</button><button class="btn ghost" data-a="open">Open profile</button>${d ? `<a class="btn ghost" href="sms:${esc(d)}">Text</a><a class="btn ghost" href="tel:${esc(d)}">Call</a>` : ""}${c.email ? '<button class="btn ghost" data-a="mail">Email</button>' : ""}<button class="btn ghost" data-a="x">Cancel</button></div>`;
+  $("#sheet").classList.add("on"); $("#sheetBd").oninput = null; $("#sheetBd").scrollTop = 0;
+  $("#sheetBd").onclick = e => { const k = e.target.closest("[data-a]")?.dataset.a; if (!k) return; if (k === "x") $("#sheet").classList.remove("on"); else if (k === "open") openClient(c); else if (k === "book") apptSheet({ client: c }); else if (k === "mail") composeSheet(c) };
+}
+
+/* book / edit sheet */
+function defaultStart() { const d = new Date(); d.setMinutes(0, 0, 0); d.setHours(d.getHours() + 1); if (d.getHours() >= 19 || d.getHours() < 8) { if (d.getHours() >= 19) d.setDate(d.getDate() + 1); d.setHours(10) } return d }
+function apptSheet(o = {}) {
+  const a = o.appt || null; if (o.appt === undefined && "appt" in o) return;
+  if (openId && dirty && !a && o.client) { toast("Save your changes to " + first(o.client) + " first"); return }
+  let c = a ? byId(a.client_id) : (o.client || null), noClient = !!(a && !a.client_id);
+  const mine = !a || a.owner_email === myEmail();
+  let kind = a ? a.kind : (o.kind || "Call"), durTouched = !!a;
+  const st = a ? new Date(a.starts_at) : defaultStart(), dur = a ? durMin(a) : kdef(kind)[2];
+  const DURS = [15, 30, 45, 60, 90, 120, 180]; if (!DURS.includes(dur)) DURS.push(dur), DURS.sort((x, y) => x - y);
+  const close = () => { if (o.back) o.back(); else $("#sheet").classList.remove("on") };
+  const syncLine = !a ? (gstat?.connected ? "Goes on your Google Calendar with reminders 1 day, 1 hour and 15 minutes before." : gstat?.configured ? "Saved here. Connect Google Calendar on the Calendar tab to sync it." : "")
+    : a.owner_email !== myEmail() ? "" : a.sync_state === "synced" && a.google_event_id ? "✓ On your Google Calendar" : a.sync_state === "error" ? "Couldn't sync to Google: " + (a.sync_error || "") : a.sync_state === "local" ? "Not on Google Calendar (not connected)" : "Syncing to Google…";
+  $("#sheetBd").innerHTML = `<div class="row sbar"><button class="tbtn" id="apBack">${o.back ? "Back" : "Close"}</button><span style="flex:1"></span>${mine ? `<button class="btn pill" id="apSave">${a ? "Save" : "Book"}</button>` : ""}</div>
+  <h2 class="aph">${a ? (mine ? "Appointment" : "Appointment") : "Book an appointment"}</h2>
+  ${!mine ? `<p class="small muted" style="margin:4px 0 0">Booked by ${esc(ownerName(a.owner_email))}. Only they can change it.</p>` : ""}
+  <fieldset id="apF" class="apf" ${mine ? "" : "disabled"}>
+  <label>Client</label><div id="apClient"></div>
+  <label>Type</label><div class="segc" id="apKind" style="grid-template-columns:repeat(4,1fr)">${KINDS.map(([k, l]) => `<button type="button" data-kind="${k}" class="${k === kind ? "on" : ""}">${l}</button>`).join("")}</div>
+  <div class="grid2"><div><label for="apDate">Date</label><input id="apDate" type="date" value="${localDate(st)}" required></div><div><label for="apTime">Time</label><input id="apTime" type="time" value="${hhmm(st)}" step="300" required></div></div>
+  <div class="grid2"><div><label for="apDur">Length</label><select id="apDur">${DURS.map(m => `<option value="${m}" ${m === dur ? "selected" : ""}>${durLabel(m)}</option>`).join("")}</select></div><div><label for="apLoc">Location</label><input id="apLoc" value="${esc(a?.location || "")}" placeholder="${esc(kdef(kind)[3])}" autocomplete="off"></div></div>
+  <label for="apTitle">Title <span class="muted">(optional)</span></label><input id="apTitle" value="${esc(a?.title || "")}" autocomplete="off">
+  <label for="apNotes">Notes</label><textarea id="apNotes" style="min-height:70px">${esc(a?.notes || "")}</textarea>
+  <div id="apInvite"></div>
+  </fieldset>
+  ${syncLine ? `<p class="small muted" style="margin:12px 2px 0">${esc(syncLine)}</p>` : ""}
+  ${a && mine ? `<div class="mlist">${a.status === "Scheduled" ? '<button class="btn ghost" id="apDone">Mark as done</button><button class="btn ghost" id="apCancel">Cancel appointment</button>' : '<button class="btn ghost" id="apReopen">Set back to scheduled</button>'}<button class="btn ghost danger" id="apDel">Delete</button></div>` : ""}
+  <p class="small muted" id="apMsg" style="margin-top:12px;text-align:center"></p>`;
+  $("#sheet").classList.add("on"); $("#sheetBd").scrollTop = 0; $("#sheetBd").oninput = null; $("#sheetBd").onclick = null;
+  const titlePh = () => { $("#apTitle").placeholder = c ? `${KLONG[kind]} with ${first(c)}` : KLONG[kind] };
+  const drawInvite = () => {
+    const box = $("#apInvite");
+    if (!mine) { box.innerHTML = a.invite_client && c?.email ? `<p class="small muted" style="margin:12px 2px 0">Invite sent to ${esc(c.email)}</p>` : ""; return }
+    if (!c || !c.email) { box.innerHTML = c && !c.email ? `<p class="small muted" style="margin:12px 2px 0">Add an email to ${esc(first(c))}'s profile to send them a calendar invite.</p>` : ""; return }
+    box.innerHTML = `<label class="chk"><input type="checkbox" id="apInv" ${a?.invite_client ? "checked" : ""}><span>Email ${esc(first(c))} a Google Calendar invite<small>${esc(c.email)}${gstat?.connected ? "" : " · needs your Google Calendar connected"}</small></span></label>`;
+  };
+  const drawClient = () => {
+    const box = $("#apClient");
+    if (c || noClient) { box.innerHTML = `<div class="pickc">${c ? `<span class="av ${avClass(c)}">${esc(initials(c))}</span><b>${esc(name(c))}</b>` : `<span class="av a5">–</span><b>No client</b>`}${mine ? '<button type="button" class="tbtn" id="apChange">Change</button>' : ""}</div>`; if ($("#apChange")) $("#apChange").onclick = () => { c = null; noClient = false; drawClient(); drawInvite(); titlePh(); setTimeout(() => $("#apQ")?.focus(), 30) }; return }
+    box.innerHTML = `<input id="apQ" type="search" placeholder="Search clients" autocomplete="off"><div class="ilist pickl" id="apList"></div>`;
+    const list = () => { const q = $("#apQ").value.toLowerCase().trim(); const rs = clients.filter(x => !q || [name(x), x.email, x.phone, x.watch_requested, x.watch_name].join(" ").toLowerCase().includes(q)).sort((x, y) => (lastTouch(y) || 0) - (lastTouch(x) || 0)).slice(0, 8);
+      $("#apList").innerHTML = rs.map(x => `<button type="button" class="irow" data-pick="${x.id}"><span class="av ${avClass(x)}">${esc(initials(x))}</span><span class="it"><span class="in"><b>${esc(name(x))}</b></span><span class="is">${esc([x.status, x.watch_name || x.watch_requested].filter(Boolean).join(" · "))}</span></span></button>`).join("") + `<button type="button" class="irow" data-pick=""><span class="av a5">–</span><span class="it"><span class="in"><b>No client</b></span><span class="is">Just for you</span></span></button>` };
+    $("#apQ").oninput = list; list();
+    $("#apList").onclick = e => { const r = e.target.closest("[data-pick]"); if (!r) return; if (r.dataset.pick) c = byId(r.dataset.pick); else noClient = true; drawClient(); drawInvite(); titlePh() };
+  };
+  drawClient(); drawInvite(); titlePh();
+  $("#apKind").onclick = e => { const b = e.target.closest("[data-kind]"); if (!b || !mine) return; kind = b.dataset.kind; $$("#apKind button").forEach(x => x.classList.toggle("on", x === b)); if (!durTouched) $("#apDur").value = String(kdef(kind)[2]); $("#apLoc").placeholder = kdef(kind)[3]; titlePh() };
+  $("#apDur").onchange = () => { durTouched = true };
+  $("#apBack").onclick = close;
+  const msg = t => { $("#apMsg").textContent = t };
+  const push = (id, invited) => gcalCall("push", { id }).then(r => { if (r?.result === "error") toast("Saved, but Google sync failed. It retries every 15 minutes."); else if (r?.result === "synced" && invited) toast("✓ Invite emailed to " + first(c)) }).catch(() => { }).finally(loadAppts);
+  if ($("#apSave")) $("#apSave").onclick = async () => {
+    const dv = $("#apDate").value, tv = $("#apTime").value; if (!dv || !tv) { msg("Pick a date and time."); return }
+    if (!c && !noClient) { msg("Pick a client, or choose No client."); return }
+    const [y, mo, d] = dv.split("-").map(Number), [h, mi] = tv.split(":").map(Number), s = new Date(y, mo - 1, d, h, mi), e = new Date(+s + (+$("#apDur").value) * 6e4);
+    const inv = !!($("#apInv") && $("#apInv").checked);
+    const row = { client_id: c ? c.id : null, kind, title: $("#apTitle").value.trim(), starts_at: s.toISOString(), ends_at: e.toISOString(), location: $("#apLoc").value.trim(), notes: $("#apNotes").value.trim(), invite_client: inv, sync_state: "pending", sync_error: null };
+    const btn = $("#apSave"); btn.disabled = true; msg("Saving…");
+    const r = a ? await sb.from("appointments").update(row).eq("id", a.id).select().single() : await sb.from("appointments").insert(row).select().single();
+    btn.disabled = false;
+    if (r.error) { msg("Couldn't save: " + r.error.message); return }
+    const i = appts.findIndex(x => x.id === r.data.id); if (i >= 0) appts[i] = r.data; else appts.push(r.data); appts.sort((x, y) => Date.parse(x.starts_at) - Date.parse(y.starts_at));
+    if (!a && c) sb.from("timeline").insert({ client_id: c.id, kind: "Appointment", body: `Booked ${KLONG[kind].toLowerCase()}: ${fmtDay(s)}, ${fmtTime(s)}${row.location ? " · " + row.location : ""}`, happened_on: today() }).then(() => loadAll());
+    toast(a ? "✓ Appointment updated" : `✓ Booked ${fmtDay(s)}, ${fmtTime(s)}`);
+    push(r.data.id, inv && (!a || !a.invite_client || a.starts_at !== row.starts_at));
+    renderCal(); renderToday(); close();
+  };
+  const setStatus = async (status, label) => { const r = await sb.from("appointments").update({ status, sync_state: status === "Done" ? (a.sync_state === "synced" ? "synced" : "pending") : "pending" }).eq("id", a.id).select().single(); if (r.error) { msg("Couldn't update: " + r.error.message); return } const i = appts.findIndex(x => x.id === a.id); if (i >= 0) appts[i] = r.data; toast(label); if (status !== "Done") push(a.id, false); else loadAppts(); renderCal(); close() };
+  if ($("#apDone")) $("#apDone").onclick = () => setStatus("Done", "✓ Marked as done");
+  if ($("#apReopen")) $("#apReopen").onclick = () => setStatus("Scheduled", "✓ Back on the calendar");
+  if ($("#apCancel")) $("#apCancel").onclick = e => { const b = e.currentTarget; if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = a.invite_client ? "Tap again: cancels and emails the client" : "Tap again to cancel"; return } setStatus("Cancelled", "Appointment cancelled") };
+  if ($("#apDel")) $("#apDel").onclick = async e => { const b = e.currentTarget; if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = "Tap again to delete"; return } b.disabled = true;
+    try { const d = await gcalCall("delete", { id: a.id }); if (d?.error) throw new Error(d.error) } catch (er) { const { error } = await sb.from("appointments").delete().eq("id", a.id); if (error) { msg("Couldn't delete: " + error.message); b.disabled = false; return } }
+    appts = appts.filter(x => x.id !== a.id); toast("Appointment deleted"); renderCal(); renderToday(); close(); loadAppts() };
+}

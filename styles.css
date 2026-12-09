@@ -557,3 +557,44 @@ nav.tabs a.on svg{animation-duration:.32s}
 #v-pipeline #pq{flex:1 1 100%;min-width:0}
 #v-pipeline #ownF{flex:1}
 #v-pipeline #pipeTot:empty{display:none}
+
+/* Calendar tab (6 tabs) */
+nav.tabs{grid-template-columns:repeat(6,1fr)}
+nav.tabs:has(a:nth-of-type(6).on){--i:5}
+nav.tabs .tabpill{left:5px;width:calc(100% / 6 - 10px);transform:translateX(calc(var(--i) * (100% + 10px)))}
+@media(max-width:380px){nav.tabs a{font-size:10px}}
+/* client list rows with a ••• menu */
+div.irow.crow{cursor:pointer;-webkit-tap-highlight-color:transparent;padding-right:4px}
+div.irow.crow:active{background:var(--fill)}
+.irow .more{flex:none;width:40px;height:40px;border:0;background:transparent;color:var(--mute);border-radius:50%;display:grid;place-items:center;margin-left:-4px}
+.irow .more:active{background:var(--fill)}
+/* agenda */
+.atime{flex:none;width:58px;display:grid;gap:1px;line-height:1.2}
+.atime b{font-size:15px;font-weight:600}.atime span{font-size:12px;color:var(--mute)}
+.atime .cake{font-size:22px}
+.irow+.irow.arow:before,.irow.arow+.irow:before{left:84px}
+.irow.dim{opacity:.55}
+.tint{color:var(--tint);font-weight:600}
+#calTools{margin:0 0 4px}
+#calTools .ic.on{background:var(--btn);color:#fff;border-color:transparent}
+.gbar{display:flex;align-items:center;gap:10px;background:var(--paper);border-radius:16px;box-shadow:var(--shadow);padding:12px 12px 12px 14px;margin:0 0 12px}
+.gbar .gt{flex:1;display:grid;gap:1px;min-width:0}
+.gbar .gt b{font-size:15px}.gbar .gt span{font-size:13px;color:var(--mute);overflow:hidden;text-overflow:ellipsis}
+.gbar .ic{height:36px;flex:none}.gbar .btn{flex:none}
+.gdot{flex:none;width:10px;height:10px;border-radius:50%;background:#2E9A6A}
+.gdot.off{background:var(--mute);opacity:.5}.gdot.bad{background:var(--bad)}
+/* book sheet */
+.aph{margin:4px 0 0}
+.apf{border:0;padding:0;margin:0;min-width:0}
+.apf:disabled{opacity:.75}
+.pickc{display:flex;align-items:center;gap:10px;background:var(--paper);border-radius:14px;box-shadow:var(--shadow);padding:8px 8px 8px 10px}
+.pickc b{flex:1;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pickl{margin-top:8px;max-height:330px;overflow-y:auto}
+.chk{display:flex;align-items:flex-start;gap:12px;margin:14px 0 0;color:var(--ink);font-size:15px;background:var(--paper);border-radius:14px;box-shadow:var(--shadow);padding:12px 14px;cursor:pointer}
+.chk input{width:22px;height:22px;min-height:0;flex:none;margin:1px 0 0;accent-color:var(--btn)}
+.chk small{display:block;font-size:13px;color:var(--mute);margin-top:2px}
+.mlist{display:grid;gap:8px;margin-top:16px}
+.mlist a.btn{justify-content:center;align-items:center}
+.bkrow{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.bkrow .btn{padding:0 4px;font-size:13px;min-height:40px}
+.acts{grid-template-columns:repeat(4,1fr)}

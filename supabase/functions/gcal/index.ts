@@ -246,7 +246,7 @@ async function syncMember(admin: Admin, member: string) {
 }
 
 // ---------- HTTP ----------
-const page = (msg: string) => Response.redirect(`${APP_URL}#calendar?gcal=${encodeURIComponent(msg)}`, 302);
+const page = (msg: string, ret = "calendar") => Response.redirect(`${APP_URL}#${ret === "expenses" ? "expenses" : "calendar"}?gcal=${encodeURIComponent(msg)}`, 302);
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
@@ -259,20 +259,22 @@ Deno.serve(async (req) => {
     const { data: st } = await admin.from("oauth_states").select("*").eq("state", state).maybeSingle();
     await admin.from("oauth_states").delete().eq("state", state);
     if (!st || Date.now() - new Date(st.created_at).getTime() > 30 * 60e3) return page("expired");
-    if (url.searchParams.has("error")) return page("denied");
+    const ret = st.ret || "calendar";
+    if (url.searchParams.has("error")) return page("denied", ret);
     const r = await fetch("https://oauth2.googleapis.com/token", {
       method: "POST",
       headers: { "Content-Type": "application/x-www-form-urlencoded" },
       body: new URLSearchParams({ code: url.searchParams.get("code")!, client_id: CID, client_secret: CSEC, redirect_uri: REDIRECT, grant_type: "authorization_code" }),
     });
     const j = await r.json().catch(() => ({}));
-    if (!j.refresh_token) return page("failed");
+    if (!j.refresh_token) return page("failed", ret);
+    const ads = String(j.scope || "").includes("auth/adwords");
     let gEmail = "";
     try { gEmail = JSON.parse(atob(j.id_token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/"))).email || ""; } catch { /* ignore */ }
-    await admin.from("google_accounts").upsert({ member_email: st.member_email, google_email: gEmail, refresh_token: j.refresh_token, last_sync_at: null, last_error: null, connected_at: new Date().toISOString() });
+    await admin.from("google_accounts").upsert({ member_email: st.member_email, google_email: gEmail, refresh_token: j.refresh_token, ads, last_sync_at: null, last_error: null, connected_at: new Date().toISOString() });
     tokenCache.set(st.member_email, j.access_token);
     try { await syncMember(admin, st.member_email); } catch { /* the 15-minute sync will catch up */ }
-    return page("connected");
+    return page(ret === "expenses" ? (ads ? "ads_connected" : "ads_missing") : "connected", ret);
   }
 
   let body: any = {};
@@ -303,11 +305,11 @@ Deno.serve(async (req) => {
     case "start": {
       if (!configured) return json({ error: "google_not_configured" });
       const state = crypto.randomUUID() + crypto.randomUUID().replace(/-/g, "");
-      await admin.from("oauth_states").insert({ state, member_email: member });
+      await admin.from("oauth_states").insert({ state, member_email: member, ret: body.ads ? "expenses" : "calendar" });
       const q = new URLSearchParams({
         client_id: CID, redirect_uri: REDIRECT, response_type: "code", access_type: "offline", prompt: "consent",
         include_granted_scopes: "true", login_hint: member, state,
-        scope: "openid email https://www.googleapis.com/auth/calendar.events",
+        scope: "openid email https://www.googleapis.com/auth/calendar.events" + (body.ads ? " https://www.googleapis.com/auth/adwords" : ""),
       });
       return json({ url: `https://accounts.google.com/o/oauth2/v2/auth?${q}` });
     }

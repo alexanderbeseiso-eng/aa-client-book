@@ -332,7 +332,10 @@ function openSource(c) {
   showMargin();
   $("#sheetBd").oninput = e => { if (e.target.id === "sBuy") showMargin() };
   $("#sheetBd").onclick = null;
-  $$(".steps input").forEach(i => i.onchange = () => { draftS.steps[i.dataset.step] = i.checked ? today() : undefined; i.parentElement.querySelector(".when").textContent = i.checked ? today() : ""; stepPrompt(c, i.checked ? i.dataset.step : null) });
+  $$(".steps input").forEach(i => i.onchange = async () => { draftS.steps[i.dataset.step] = i.checked ? today() : undefined; i.parentElement.querySelector(".when").textContent = i.checked ? today() : "";
+    /* Delivered closes the deal: save the checklist, move Sourcing → Bought, and moveStage opens the Trustpilot request */
+    if (i.checked && i.dataset.step === "delivered" && c.status !== "Bought") { await saveSrc(); await moveStage(c.id, "Bought"); return }
+    stepPrompt(c, i.checked ? i.dataset.step : null) });
   $("#closeS2").onclick = () => { $("#sheet").classList.remove("on") };
   $("#openClient").onclick = () => openClient(c);
   $("#markBought").onclick = async () => { await saveSrc(); await moveStage(c.id, "Bought"); $("#sheet").classList.remove("on"); loadAll() };

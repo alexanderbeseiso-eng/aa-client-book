@@ -633,3 +633,34 @@ nav.tabs a svg{width:24px;height:24px}
 .adbox .frow select{flex:1}
 /* stock listing checkboxes: stop the global input sizing from stretching them */
 .sec input[type=checkbox]{width:20px;height:20px;min-height:0;flex:none;padding:0;accent-color:var(--btn)}
+
+/* v32: five tabs (Source folded into Stock, Clients into Pipeline) */
+nav.tabs{grid-template-columns:repeat(5,1fr)}
+nav.tabs .tabpill{left:5px;width:calc(20% - 10px);transform:translateX(calc(var(--i) * (100% + 10px)))}
+nav.tabs a{font-size:11px;letter-spacing:0}
+nav.tabs a svg{width:25px;height:25px}
+.pseg{margin-bottom:12px}
+#sSel[hidden]{display:none}
+
+/* month calendar */
+.mcal{background:var(--paper);border:.5px solid var(--line);border-radius:16px;padding:10px 8px 8px;margin:0 0 6px}
+.mhead{display:flex;align-items:center;gap:6px;padding:0 2px 8px}
+.mhead b{flex:1;font-size:17px;font-weight:600;padding-left:4px}
+.mhead [data-mv="-1"]{order:2}.mhead [data-mv="0"]{order:3}.mhead [data-mv="1"]{order:4}
+.mdow,.mgrid{display:grid;grid-template-columns:repeat(7,1fr)}
+.mdow span{text-align:center;font-size:11.5px;font-weight:600;color:var(--mute);padding:2px 0 6px}
+.mgrid .cd{border:0;background:transparent;color:var(--ink);font:inherit;min-height:50px;padding:5px 0 4px;display:flex;flex-direction:column;align-items:center;gap:4px;border-radius:12px;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.mgrid .cd .dn{width:30px;height:30px;display:grid;place-items:center;border-radius:50%;font-size:15px;font-variant-numeric:tabular-nums}
+.mgrid .cd.out{color:var(--mute);opacity:.45}
+.mgrid .cd.today .dn{color:var(--tint);font-weight:700}
+.mgrid .cd.sel .dn{background:var(--btn);color:#fff;font-weight:600}
+.mgrid .cd:active{background:var(--fill)}
+.mks{display:flex;gap:3px;align-items:center;min-height:6px}
+.mks em{font-style:normal;font-size:9.5px;color:var(--mute);line-height:1}
+.mk{display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--tint)}
+.mk.fu{background:#C98A1B}.mk.fu.late{background:#C2432F}.mk.bday{background:#B58BD6}
+.mkey{display:flex;gap:14px;justify-content:center;font-size:11.5px;color:var(--mute);padding:8px 0 2px}
+.mkey span{display:inline-flex;align-items:center;gap:5px}
+.fudot{font-size:20px;color:#C98A1B}
+.addday{width:100%;margin-top:10px}
+.sc.picking .tag.k{display:none}

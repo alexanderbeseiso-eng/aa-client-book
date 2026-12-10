@@ -15,7 +15,7 @@
 <link rel="icon" href="icons/icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=31">
+<link rel="stylesheet" href="styles.css?v=32">
 </head>
 <body>
 <div id="login" class="login" hidden>
@@ -119,6 +119,7 @@
 
 <section class="view" id="v-pipeline">
   <div class="ltitle"><h1>Pipeline</h1></div>
+  <div class="segc pseg" style="grid-template-columns:1fr 1fr"><button data-go="pipeline" class="on">Board</button><button data-go="clients">Clients</button></div>
   <div class="toolbar">
     <input id="pq" type="search" placeholder="Search name, watch or ref" autocomplete="off">
     <select id="ownF" aria-label="Owner"><option value="">Everyone</option><option>Alexander</option><option>Arturo</option></select>
@@ -129,27 +130,17 @@
   <p class="small muted">Drag cards between stages on a computer. On your phone, tap the stage chip on a card to move it.</p>
 </section>
 
-<section class="view" id="v-source">
-  <div class="ltitle"><h1>To source</h1><button class="btn pill ghost" id="sSel" type="button">Select</button></div>
-  <div class="toolbar">
-    <input id="sq" type="search" placeholder="Search watch, ref or client">
-    <select id="sOwn" aria-label="Owner"><option value="">Everyone</option><option>Alexander</option><option>Arturo</option></select>
-    <span class="small muted" id="sTot"></span>
-  </div>
-  <p class="small muted" style="margin:-4px 0 12px">Anyone you move to Sourcing shows up here automatically.</p>
-  <div class="sgrid" id="sgrid"></div>
-  <div class="selbar" id="sSelBar" hidden><span id="sSelN">Tap watches to pick them</span><button class="btn pill" id="sMake" type="button" disabled>Create request</button></div>
-</section>
-
 <section class="view" id="v-stock">
-  <div class="ltitle"><h1>Stock</h1><button class="ic icon add" id="kAdd" aria-label="Add watch"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button></div>
+  <div class="ltitle"><h1>Stock</h1><button class="btn pill ghost" id="sSel" type="button" hidden>Select</button><button class="ic icon add" id="kAdd" aria-label="Add watch"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button></div>
   <div class="segc" id="kF" style="grid-template-columns:.8fr 1fr .95fr 1.25fr .7fr"><button data-f="mine" class="on">Mine</button><button data-f="other">Arturo's</button><button data-f="oncall">On call</button><button data-f="joint">Joint/Consign</button><button data-f="done">Sold</button></div>
   <div class="toolbar"><input id="kq" type="search" placeholder="Search model, reference, serial or person"><span class="small muted" id="kTot"></span></div>
   <div class="sgrid" id="kgrid"></div>
+  <div class="selbar" id="sSelBar" hidden><span id="sSelN">Tap watches to pick them</span><button class="btn pill" id="sMake" type="button" disabled>Create request</button></div>
 </section>
 
 <section class="view" id="v-clients">
-  <div class="ltitle"><h1>Clients</h1><button class="ic" id="exportBtn">Export</button><button class="ic icon add" id="addBtn" aria-label="Add client"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button></div>
+  <div class="ltitle"><h1>Pipeline</h1><button class="ic" id="exportBtn">Export</button><button class="ic icon add" id="addBtn" aria-label="Add client"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button></div>
+  <div class="segc pseg" style="grid-template-columns:1fr 1fr"><button data-go="pipeline">Board</button><button data-go="clients" class="on">Clients</button></div>
   <input id="q" type="search" placeholder="Search name, watch, email, notes">
   <div class="segc" id="mailF" role="tablist"><button data-m="" class="on">All</button><button data-m="sub">Email list</button><button data-m="not">Not subscribed</button></div>
   <div class="frow"><select id="stF" aria-label="Stage"></select><button class="ic" id="syncShop">Sync Shopify</button></div>
@@ -172,8 +163,9 @@
 <section class="view" id="v-calendar">
   <div class="ltitle"><h1>Calendar</h1><button class="ic icon add" id="calAdd" aria-label="Book an appointment"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button></div>
   <div id="gcalBar"></div>
-  <div class="segc" id="calSeg" style="grid-template-columns:1fr 1fr"><button data-m="agenda" class="on">Agenda</button><button data-m="bdays">Birthdays</button></div>
+  <div class="segc" id="calSeg" style="grid-template-columns:repeat(3,1fr)"><button data-m="month" class="on">Month</button><button data-m="agenda">Upcoming</button><button data-m="bdays">Birthdays</button></div>
   <div class="frow" id="calTools"><select id="calOwn" aria-label="Whose appointments"><option value="">Everyone</option></select><button class="ic" id="calPast">Show past</button></div>
+  <div id="calMonth"></div>
   <div id="calList"></div>
 </section>
 
@@ -186,9 +178,7 @@
 <nav class="tabs" id="tabs">
   <a href="#card" data-v="card"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM20 14v.01M14 20h.01M17 20h4v-3"/></svg>Card</a>
   <a href="#pipeline" data-v="pipeline"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="4" width="5" height="16" rx="1"/><rect x="10" y="4" width="5" height="11" rx="1"/><rect x="17" y="4" width="4" height="7" rx="1"/></svg>Pipeline</a>
-  <a href="#source" data-v="source"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5M11 7.5V11l2.2 1.6"/></svg>Source</a>
   <a href="#stock" data-v="stock"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="5.5"/><path d="M12 9.5V12l1.6 1M9.5 6.8 10 3h4l.5 3.8M9.5 17.2 10 21h4l.5-3.8"/></svg>Stock</a>
-  <a href="#clients" data-v="clients"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5M16 4.5a3.5 3.5 0 0 1 0 7M18 14.8c1.9.7 3.1 2.4 3.5 5.2"/></svg>Clients</a>
   <a href="#expenses" data-v="expenses"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M6 3h12v18l-2.2-1.5L13.6 21 12 19.5 10.4 21l-2.2-1.5L6 21z"/><path d="M9 8h6M9 11.5h6M9 15h3.5"/></svg>Expenses</a>
   <a href="#calendar" data-v="calendar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/><path d="M8 14h2M14 14h2M8 17.2h2"/></svg>Calendar</a>
   <span class="tabpill" aria-hidden="true"></span>
@@ -201,6 +191,6 @@
 <script src="vendor/qrcode.min.js"></script>
 <script src="vendor/supabase.js"></script>
 <script src="config.js"></script>
-<script type="module" src="app.js?v=33"></script>
+<script type="module" src="app.js?v=34"></script>
 </body>
 </html>

@@ -247,12 +247,13 @@ $("#exportBtn").onclick = () => {
 };
 
 /* ---------- routing, stacked tables, offline ---------- */
-function route() { let v = (location.hash || "#card").slice(1); if (v.includes("?")) { const [h, qs] = v.split("?"); v = h; const g = new URLSearchParams(qs).get("gcal"); if (g) gcalReturn(g); history.replaceState(null, "", "#" + h) } const alias = { email: "clients", profile: "card" }; if (v === "email") { mailMode = "sub"; $$("#mailF button").forEach(x => x.classList.toggle("on", x.dataset.m === "sub")); renderList(); renderShopExtra() } cur = alias[v] || (["card", "pipeline", "source", "stock", "clients", "calendar", "expenses"].includes(v) ? v : "card"); $$(".view").forEach(x => x.classList.toggle("on", x.id === "v-" + cur)); $$("#tabs a").forEach(a => a.classList.toggle("on", a.dataset.v === cur)); if (!dirty) { $("#sheet").classList.remove("on"); openId = null } const sc = $("#scroller"); if (sc) sc.scrollTop = 0 }
+function route() { let v = (location.hash || "#card").slice(1); if (v.includes("?")) { const [h, qs] = v.split("?"); v = h; const g = new URLSearchParams(qs).get("gcal"); if (g) gcalReturn(g); history.replaceState(null, "", "#" + h) } const alias = { email: "clients", profile: "card", source: "stock" }; if (v === "source") setTimeout(() => { const b = $('#kF [data-f="oncall"]'); if (b) b.click() }); if (v === "email") { mailMode = "sub"; $$("#mailF button").forEach(x => x.classList.toggle("on", x.dataset.m === "sub")); renderList(); renderShopExtra() } cur = alias[v] || (["card", "pipeline", "stock", "clients", "calendar", "expenses"].includes(v) ? v : "card"); $$(".view").forEach(x => x.classList.toggle("on", x.id === "v-" + cur)); $$("#tabs a").forEach(a => a.classList.toggle("on", a.dataset.v === (cur === "clients" ? "pipeline" : cur))); if (!dirty) { $("#sheet").classList.remove("on"); openId = null } const sc = $("#scroller"); if (sc) sc.scrollTop = 0 }
 addEventListener("hashchange", route); route();
 new MutationObserver(() => { for (const c of document.querySelectorAll(".stack td:not([data-l])")) { let i = 0, p = c; while (p = p.previousElementSibling) i += p.colSpan; c.dataset.l = c.closest("table").rows[0].cells[i]?.textContent || "" } }).observe(document.body, { childList: true, subtree: true });
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").then(r => r.update()).catch(() => { });
 sb.auth.onAuthStateChange((ev) => { if (ev === "SIGNED_OUT") { $("#app").hidden = true; $("#login").hidden = false } });
 
+document.addEventListener("click", e => { const b = e.target.closest(".pseg [data-go]"); if (b && location.hash !== "#" + b.dataset.go) location.hash = b.dataset.go });
 /* ---------- source board ---------- */
 let sourcing = new Map(), photoUrls = new Map();
 const STEPS = [["found", "Watch located"], ["photos", "Photos & video sent to client"], ["price", "Price agreed with supplier"], ["paid", "Client payment cleared"], ["bought", "Purchased from supplier"], ["auth", "Authenticated"], ["shipped", "Shipped to client"], ["delivered", "Delivered"]];
@@ -337,8 +338,8 @@ function openSource(c) {
   };
 }
 function shrink(f) { return new Promise(res => { const img = new Image(); img.onload = () => { const m = 1600, k = Math.min(1, m / Math.max(img.width, img.height)), cv = document.createElement("canvas"); cv.width = img.width * k; cv.height = img.height * k; cv.getContext("2d").drawImage(img, 0, 0, cv.width, cv.height); cv.toBlob(b => res(b || f), "image/jpeg", .85); URL.revokeObjectURL(img.src) }; img.onerror = () => res(f); img.src = URL.createObjectURL(f) }) }
-$("#sgrid").addEventListener("click", e => { const c = e.target.closest("[data-sid]"); if (!c) return; if (srcSel) { srcSel.toggle(c.dataset.sid); return } openSource(clients.find(x => x.id === c.dataset.sid)) });
-["#sq", "#sOwn"].forEach(s => $(s).addEventListener("input", renderSource));
+if ($("#sgrid")) $("#sgrid").addEventListener("click", e => { const c = e.target.closest("[data-sid]"); if (!c) return; if (srcSel) { srcSel.toggle(c.dataset.sid); return } openSource(clients.find(x => x.id === c.dataset.sid)) });
+["#sq", "#sOwn"].forEach(s => $(s) && $(s).addEventListener("input", renderSource));
 
 /* ---------- Stock: watches we own or hold on consignment ---------- */
 let stock = [];
@@ -396,7 +397,8 @@ function renderStock() {
   }).join("") : "";
   const src = stockF === "oncall" ? clients.filter(c => c.status === "Sourcing" && (!($("#kq").value || "").trim() || [name(c), c.watch_requested, c.watch_name, c.reference].join(" ").toLowerCase().includes($("#kq").value.toLowerCase().trim()))) : [];
   if (src.length) $("#kgrid").innerHTML += src.map(c => { const s = sourcing.get(c.id) || { steps: {} }, done = STEPS.filter(([k]) => s.steps[k]).length, ref = wRef(s, c), v = value(c);
-    return `<div class="sc" data-sid="${c.id}"><div class="sc-img">${cardImg(s, c, ref)}${ref ? `<span class="tag">${esc(ref)}</span>` : ""}<span class="tag k sourcing">Sourcing</span></div><div class="sc-b"><div class="who">For ${esc(name(c))}${v.v ? ` · <span class="s">${money(v.v)}</span>` : ""}</div><div class="what">${esc(wName(s, c))}</div><div class="stp${done === STEPS.length ? " ok" : ""}">${done ? `Step ${done} of ${STEPS.length}` : "Not started"}</div><div class="prog"><i style="width:${done / STEPS.length * 100}%"></i></div><div class="small muted">Client sourcing request</div></div></div>` }).join("");
+    const picked = srcSel && srcSel.has(c.id); return `<div class="sc${srcSel ? " picking" : ""}${picked ? " picked" : ""}" data-sid="${c.id}"><div class="sc-img">${cardImg(s, c, ref)}${srcSel ? `<span class="pick" aria-hidden="true">${picked ? srcSel.order(c.id) : ""}</span>` : ""}${ref ? `<span class="tag">${esc(ref)}</span>` : ""}<span class="tag k sourcing">Sourcing</span></div><div class="sc-b"><div class="who">For ${esc(name(c))}${v.v ? ` · <span class="s">${money(v.v)}</span>` : ""}</div><div class="what">${esc(wName(s, c))}</div><div class="stp${done === STEPS.length ? " ok" : ""}">${done ? `Step ${done} of ${STEPS.length}` : "Not started"}</div><div class="prog"><i style="width:${done / STEPS.length * 100}%"></i></div><div class="small muted">Client sourcing request</div></div></div>` }).join("");
+  const sb2 = $("#sSel"); if (sb2) sb2.hidden = stockF !== "oncall" || (!src.length && !srcSel);
   if (!rows.length && !src.length) $("#kgrid").innerHTML = `<div class="empty">${!stock.length && stockF !== "oncall" ? "No watches yet. Tap + to add one." : stockF === "oncall" ? "Nothing on call. Add a dealer watch with +, or move a client to Sourcing." : "Nothing here."}</div>`;
 }
 function openStock(w) {
@@ -511,10 +513,10 @@ function sellSheet(d) {
     toast("Sale recorded"); await loadAll(); await loadStock(); openStock(stock.find(x => x.id === d.id));
   };
 }
-$("#kgrid").addEventListener("click", e => { const sc = e.target.closest("[data-sid]"); if (sc) { openSource(byId(sc.dataset.sid)); return } const c = e.target.closest("[data-kid]"); if (c) openStock(stock.find(x => x.id === c.dataset.kid)) });
+$("#kgrid").addEventListener("click", e => { const sc = e.target.closest("[data-sid]"); if (sc) { if (srcSel) { srcSel.toggle(sc.dataset.sid); return } openSource(byId(sc.dataset.sid)); return } if (srcSel) return; const c = e.target.closest("[data-kid]"); if (c) openStock(stock.find(x => x.id === c.dataset.kid)) });
 $("#kq").addEventListener("input", renderStock);
 $("#kAdd").onclick = () => openStock(null);
-$$("#kF button").forEach(b => b.onclick = () => { stockF = b.dataset.f; $$("#kF button").forEach(x => x.classList.toggle("on", x === b)); renderStock() });
+$$("#kF button").forEach(b => b.onclick = () => { if (srcSel && b.dataset.f !== "oncall") $("#sSel").click(); stockF = b.dataset.f; $$("#kF button").forEach(x => x.classList.toggle("on", x === b)); renderStock() });
 
 startAuth();
 
@@ -702,11 +704,11 @@ document.querySelectorAll("#tabs a").forEach(a => a.addEventListener("pointerdow
 (() => {
   const ids = [];
   const sel = { has: id => ids.includes(id), order: id => ids.indexOf(id) + 1, toggle(id) { const i = ids.indexOf(id); i < 0 ? ids.push(id) : ids.splice(i, 1); sync() } };
-  function sync() { const n = ids.length; $("#sSelN").textContent = n ? `${n} watch${n > 1 ? "es" : ""} picked` : "Tap watches to pick them"; $("#sMake").disabled = !n; renderSource() }
+  function sync() { const n = ids.length; $("#sSelN").textContent = n ? `${n} watch${n > 1 ? "es" : ""} picked` : "Tap watches to pick them"; $("#sMake").disabled = !n; renderStock() }
   function setMode(on) { srcSel = on ? sel : null; if (!on) ids.length = 0; $("#sSel").textContent = on ? "Cancel" : "Select"; $("#sSelBar").hidden = !on; sync() }
   $("#sSel").onclick = () => setMode(!srcSel);
   $("#sMake").onclick = () => { const list = ids.map(id => clients.find(c => c.id === id)).filter(Boolean); if (list.length) requestSheet(list) };
-  window.addEventListener("hashchange", () => { if (srcSel && location.hash !== "#source") setMode(false) });
+  window.addEventListener("hashchange", () => { if (srcSel && location.hash !== "#stock") setMode(false) });
 
   const clip = (t, n) => (t = String(t || "").replace(/\s+/g, " ").trim()).length > n ? t.slice(0, n - 1).trimEnd() + "…" : t;
   function info(c) {
@@ -804,7 +806,7 @@ document.querySelectorAll("#tabs a").forEach(a => a.addEventListener("pointerdow
 })();
 
 /* ---------- calendar: appointments, birthdays, Google Calendar sync ---------- */
-let appts = [], apptT, members = [], gstat = null, calMode = "agenda", calPast = false, askBook = null;
+let appts = [], apptT, members = [], gstat = null, calMode = "month", calPast = false, askBook = null;
 const KINDS = [["Call", "Call", 30, "Phone or FaceTime"], ["Viewing", "Viewing", 60, "Where you're meeting"], ["Delivery", "Delivery", 60, "Handoff location"], ["Follow-up", "Follow-up", 15, ""]];
 const KLONG = { Call: "Call", Viewing: "Viewing", Delivery: "Delivery", "Follow-up": "Follow-up", Other: "Appointment" };
 const kdef = k => KINDS.find(x => x[0] === k) || KINDS[0];
@@ -859,8 +861,11 @@ function renderGcalBar() {
 function renderCal() {
   const box = $("#calList"); if (!box || !me) return;
   renderGcalBar();
-  $("#calTools").style.display = calMode === "agenda" ? "" : "none";
+  $("#calTools").style.display = calMode === "bdays" ? "none" : "";
+  $("#calPast").style.display = calMode === "agenda" ? "" : "none";
+  const mb = $("#calMonth"); if (mb) mb.innerHTML = "";
   if (calMode === "bdays") { box.innerHTML = bdaysHtml(); return }
+  if (calMode === "month") { renderMonth(mb, box); return }
   const own = $("#calOwn").value, t0 = new Date(); t0.setHours(0, 0, 0, 0);
   const items = appts.filter(a => a.status !== "Cancelled" && (!own || a.owner_email === own) && (calPast ? Date.parse(a.starts_at) < +t0 : Date.parse(a.ends_at) >= +t0)).map(a => ({ t: Date.parse(a.starts_at), a }));
   if (!calPast) for (const c of clients) { if (own && ownerEmail(c.owner) !== own) continue; const b = bdayNext(c.birthday); if (b && b - t0 < 60 * 864e5) items.push({ t: +b, c }) }
@@ -882,8 +887,53 @@ $("#calSeg").addEventListener("click", e => { const b = e.target.closest("button
 $("#calOwn").addEventListener("change", renderCal);
 $("#calPast").onclick = e => { calPast = !calPast; e.currentTarget.classList.toggle("on", calPast); renderCal() };
 $("#calAdd").onclick = () => apptSheet({});
-$("#calList").addEventListener("click", e => { const a = e.target.closest("[data-appt]"); if (a) { apptSheet({ appt: appts.find(x => x.id === a.dataset.appt) }); return } const b = e.target.closest("[data-bday]"); if (b) { const c = byId(b.dataset.bday); if (c) openTpl(c, "bday") } });
+$("#calList").addEventListener("click", e => { const ad = e.target.closest("[data-addday]"); if (ad) { apptSheet({ date: new Date(+ad.dataset.addday) }); return } const fu = e.target.closest("[data-fu]"); if (fu) { const c = byId(fu.dataset.fu); if (c) openClient(c); return } const a = e.target.closest("[data-appt]"); if (a) { apptSheet({ appt: appts.find(x => x.id === a.dataset.appt) }); return } const b = e.target.closest("[data-bday]"); if (b) { const c = byId(b.dataset.bday); if (c) openTpl(c, "bday") } });
 addEventListener("hashchange", () => { if (location.hash.startsWith("#calendar") && me) { gcalStatus(); loadAppts() } });
+
+
+/* ---------- month calendar ---------- */
+let calCursor = (() => { const d = new Date(); return new Date(d.getFullYear(), d.getMonth(), 1) })(), calSel = (() => { const d = new Date(); d.setHours(0, 0, 0, 0); return d })();
+const dkey = d => d.getFullYear() + "-" + d.getMonth() + "-" + d.getDate();
+function dayStartFor(day) { const d = new Date(day); d.setHours(0, 0, 0, 0); const t = new Date(); t.setHours(0, 0, 0, 0); if (+d === +t) return defaultStart(); d.setHours(10, 0, 0, 0); return d }
+function bdayIn(t, year) { const n = bdayNext(t); return n ? new Date(year, n.getMonth(), n.getDate()) : null }
+function followDue(c) { if (CLOSED.includes(c.status)) return null; const lt = lastTouch(c); if (!lt) return null; const d = new Date(lt + 7 * 864e5); d.setHours(0, 0, 0, 0); const t = new Date(); t.setHours(0, 0, 0, 0); return d < t ? t : d }
+function monthEvents(from, to) {
+  const own = $("#calOwn").value, ev = new Map(), add = (d, x) => { const k = dkey(d); if (!ev.has(k)) ev.set(k, []); ev.get(k).push(x) };
+  for (const a of appts) { if (a.status === "Cancelled" || (own && a.owner_email !== own)) continue; const d = new Date(a.starts_at); if (d >= from && d < to) add(d, { k: "appt", t: +d, a }) }
+  for (const c of clients) {
+    if (own && ownerEmail(c.owner) !== own) continue;
+    for (const y of new Set([from.getFullYear(), to.getFullYear()])) { const b = bdayIn(c.birthday, y); if (b && b >= from && b < to) add(b, { k: "bday", t: +b, c }) }
+    const f = followDue(c); if (f && f >= from && f < to) add(f, { k: "fu", t: +f, c, late: needsFollow(c) });
+  }
+  for (const l of ev.values()) l.sort((x, y) => (x.k === "appt" ? 0 : x.k === "fu" ? 1 : 2) - (y.k === "appt" ? 0 : y.k === "fu" ? 1 : 2) || x.t - y.t);
+  return ev;
+}
+function renderMonth(mb, box) {
+  const y = calCursor.getFullYear(), m = calCursor.getMonth(), first = new Date(y, m, 1), start = new Date(y, m, 1 - first.getDay());
+  const end = new Date(start); end.setDate(start.getDate() + 42);
+  const ev = monthEvents(start, end), today = new Date(); today.setHours(0, 0, 0, 0);
+  const weeks = Math.ceil((first.getDay() + new Date(y, m + 1, 0).getDate()) / 7);
+  let cells = "";
+  for (let i = 0; i < weeks * 7; i++) {
+    const d = new Date(start); d.setDate(start.getDate() + i);
+    const l = ev.get(dkey(d)) || [], cls = ["cd", d.getMonth() !== m && "out", +d === +today && "today", +d === +calSel && "sel"].filter(Boolean).join(" ");
+    const marks = l.slice(0, 3).map(x => `<i class="mk ${x.k}${x.late ? " late" : ""}"></i>`).join("") + (l.length > 3 ? `<em>+${l.length - 3}</em>` : "");
+    cells += `<button type="button" class="${cls}" data-day="${+d}" aria-label="${esc(d.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" }))}${l.length ? ", " + l.length + " event" + (l.length > 1 ? "s" : "") : ""}"><span class="dn">${d.getDate()}</span><span class="mks">${marks}</span></button>`;
+  }
+  mb.innerHTML = `<div class="mcal"><div class="mhead"><button type="button" class="ic icon" data-mv="-1" aria-label="Previous month"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="m15 5-7 7 7 7"/></svg></button><b>${esc(first.toLocaleDateString("en-US", { month: "long", year: "numeric" }))}</b><button type="button" class="ic" data-mv="0">Today</button><button type="button" class="ic icon" data-mv="1" aria-label="Next month"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="m9 5 7 7-7 7"/></svg></button></div><div class="mdow">${["S", "M", "T", "W", "T", "F", "S"].map(x => `<span>${x}</span>`).join("")}</div><div class="mgrid">${cells}</div><div class="mkey"><span><i class="mk appt"></i>Appointment</span><span><i class="mk fu"></i>Follow-up</span><span><i class="mk bday"></i>Birthday</span></div></div>`;
+  const l = ev.get(dkey(calSel)) || [];
+  box.innerHTML = `<h3 class="ghead">${esc(dayLabel(+calSel))}</h3>${l.length ? `<div class="ilist">${l.map(x => x.k === "appt" ? apptRow(x.a)
+    : x.k === "bday" ? `<button class="irow" data-bday="${x.c.id}"><span class="atime"><b class="cake">🎂</b></span><span class="it"><span class="in"><b>${esc(name(x.c))}'s birthday</b></span><span class="is">${esc(x.c.owner || "")}</span></span><span class="ia tint">Send</span></button>`
+    : `<button class="irow" data-fu="${x.c.id}"><span class="atime"><b class="fudot">↻</b></span><span class="it"><span class="in"><b>Follow up with ${esc(name(x.c))}</b>${x.late ? '<span class="chip">Overdue</span>' : ""}</span><span class="is">${esc([x.c.status, x.c.owner, watchOf(x.c) !== "watch" ? watchOf(x.c) : ""].filter(Boolean).join(" · "))}</span></span><span class="ia tint">Open</span></button>`).join("")}</div>` : '<p class="small muted" style="margin:0 4px 10px">Nothing on this day.</p>'}<button type="button" class="btn ghost addday" data-addday="${+calSel}">+ Add on ${esc(calSel.toLocaleDateString("en-US", { month: "short", day: "numeric" }))}</button>`;
+}
+document.addEventListener("click", e => {
+  const mv = e.target.closest("#calMonth [data-mv]"); if (mv) { const n = +mv.dataset.mv; if (!n) { const t = new Date(); t.setHours(0, 0, 0, 0); calSel = t; calCursor = new Date(t.getFullYear(), t.getMonth(), 1) } else calCursor = new Date(calCursor.getFullYear(), calCursor.getMonth() + n, 1); renderCal(); return }
+  const c = e.target.closest("#calMonth [data-day]"); if (!c) return;
+  const d = new Date(+c.dataset.day);
+  if (+d === +calSel) { apptSheet({ date: d }); return }  // second tap on the same day books on it
+  calSel = d; if (d.getMonth() !== calCursor.getMonth()) calCursor = new Date(d.getFullYear(), d.getMonth(), 1); renderCal();
+});
+(() => { let x0 = null, y0 = 0; const el = () => $("#calMonth"); document.addEventListener("touchstart", e => { if (!e.target.closest("#calMonth .mgrid")) { x0 = null; return } x0 = e.touches[0].clientX; y0 = e.touches[0].clientY }, { passive: true }); document.addEventListener("touchend", e => { if (x0 == null) return; const dx = e.changedTouches[0].clientX - x0, dy = e.changedTouches[0].clientY - y0; x0 = null; if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) { calCursor = new Date(calCursor.getFullYear(), calCursor.getMonth() + (dx < 0 ? 1 : -1), 1); renderCal() } }, { passive: true }) })();
 
 /* client profile: appointments list + "book a follow-up?" after a note */
 function clientApptsHtml(c) {
@@ -915,7 +965,7 @@ function apptSheet(o = {}) {
   let c = a ? byId(a.client_id) : (o.client || null), noClient = !!(a && !a.client_id);
   const mine = !a || a.owner_email === myEmail();
   let kind = a ? a.kind : (o.kind || "Call"), durTouched = !!a;
-  const st = a ? new Date(a.starts_at) : defaultStart(), dur = a ? durMin(a) : kdef(kind)[2];
+  const st = a ? new Date(a.starts_at) : o.date ? dayStartFor(o.date) : defaultStart(), dur = a ? durMin(a) : kdef(kind)[2];
   const DURS = [15, 30, 45, 60, 90, 120, 180]; if (!DURS.includes(dur)) DURS.push(dur), DURS.sort((x, y) => x - y);
   const close = () => { if (o.back) o.back(); else $("#sheet").classList.remove("on") };
   const syncLine = !a ? (gstat?.connected ? "Goes on your Google Calendar with reminders 1 day, 1 hour and 15 minutes before." : gstat?.configured ? "Saved here. Connect Google Calendar on the Calendar tab to sync it." : "")

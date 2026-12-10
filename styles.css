@@ -683,3 +683,79 @@ nav.tabs a{min-height:0;padding:6px 0 1px;gap:2px;font-size:10.5px}
 nav.tabs a svg{width:24px;height:24px}
 nav.tabs .tabpill{top:3px;height:44px;border-radius:14px}
 
+
+/* ==========================================================================
+   v40 design pass — inspired by the floating-bar, card-and-chip apps Alexander likes.
+   Visual only: no markup or behaviour changes. A&A dark green kept.
+   ========================================================================== */
+:root{--r-card:20px;--edge:light-dark(rgba(15,58,44,.10),rgba(170,215,190,.11));--pillb:12px}
+
+/* Floating pill tab bar */
+#scroller{padding-bottom:calc(var(--pillb) + 84px)}
+nav.tabs{position:absolute!important;left:12px;right:12px;bottom:var(--pillb);z-index:40;
+  padding:6px!important;border-radius:30px;border:1px solid var(--edge)!important;
+  background:light-dark(rgba(255,255,255,.82),rgba(14,34,27,.82))!important;
+  -webkit-backdrop-filter:saturate(170%) blur(22px)!important;backdrop-filter:saturate(170%) blur(22px)!important;
+  box-shadow:0 10px 30px rgba(0,0,0,.28),0 1px 0 rgba(255,255,255,.04) inset}
+nav.tabs a{padding:7px 0 5px!important;gap:3px!important;font-size:10.5px!important;font-weight:500;border-radius:24px}
+nav.tabs a svg{width:23px!important;height:23px!important}
+nav.tabs .tabpill{top:6px!important;left:6px!important;height:calc(100% - 12px)!important;width:calc((100% - 12px) / 5)!important;
+  border-radius:24px!important;transform:translateX(calc(var(--i) * 100%))!important;
+  background:light-dark(rgba(15,58,44,.10),rgba(226,190,114,.14))!important;box-shadow:inset 0 0 0 1px light-dark(rgba(15,58,44,.12),rgba(226,190,114,.22))!important}
+.selbar{bottom:calc(var(--pillb) + 76px)!important}
+
+/* Section titles: sentence case and readable, like "Performance trend" */
+.ghead{font-size:16px;font-weight:600;text-transform:none;letter-spacing:-.01em;color:var(--ink);margin:26px 4px 10px}
+.ghead .gsum{font-size:14px;color:var(--mute);font-weight:500}
+
+/* Cards: one radius, a hairline edge, no heavy shadows */
+.ilist,.mcal,.sec>.ilist,.xsum,.recbox{border-radius:var(--r-card)!important;border:1px solid var(--edge);box-shadow:none!important}
+.mcal{background:var(--paper)}
+.irow{padding:13px 14px 13px 16px}
+.irow+.irow{border-top:0}
+.ilist .irow:not(:first-child)::before{content:"";position:absolute;top:0;left:16px;right:0;height:1px;background:var(--edge)}
+
+/* Filter tabs that don't fit become scrollable chips (Stock) */
+#kF{display:flex!important;overflow-x:auto;scrollbar-width:none;gap:8px;background:none!important;padding:2px 0!important;margin:2px -2px 12px;grid-template-columns:none!important}
+#kF::-webkit-scrollbar{display:none}
+#kF button{flex:none;padding:0 16px;min-height:36px;border-radius:999px;border:1px solid var(--edge);background:var(--paper)!important;color:var(--mute);font-weight:500;box-shadow:none!important}
+#kF button.on{color:var(--tint);border-color:light-dark(rgba(15,58,44,.4),rgba(226,190,114,.45));background:light-dark(rgba(15,58,44,.07),rgba(226,190,114,.10))!important;font-weight:600}
+
+/* Segmented controls: calmer track, clear selected state */
+.segc{border-radius:14px!important;padding:4px!important;background:var(--fill)!important;border:1px solid var(--edge)}
+.segc button{border-radius:10px!important;font-weight:500}
+.segc button.on{font-weight:600}
+
+/* Search fields and selects: same height and radius everywhere */
+main input[type=search],main select{min-height:44px;border-radius:14px!important;border:1px solid var(--edge)!important;background-color:var(--paper)!important}
+
+/* Stock cards: name first, then who/price, then status */
+.sc{border-radius:var(--r-card)!important;border:1px solid var(--edge)!important;box-shadow:none!important}
+.sc-b{display:flex!important;flex-direction:column;gap:5px!important;padding:12px 13px 14px!important}
+.sc-b .what{order:-2;font-size:15px;font-weight:650;line-height:1.25;letter-spacing:-.01em}
+.sc-b .who{order:-1;font-size:13px;color:var(--mute)}
+.sc-b .who .s{color:var(--ink);font-weight:600}
+.sc-b .stp{font-size:12.5px;font-weight:600}
+.sc-b .prog{height:4px;border-radius:4px;margin-top:2px}
+.sc-img .tag{border-radius:999px!important;font-size:11px;padding:3px 9px}
+#kTot{font-size:14px;color:var(--mute);margin:0 2px 12px}
+
+/* Client profile: roomier header, uniform action tiles, softer form */
+.chead{padding-top:6px}
+.chead h1{font-size:30px;letter-spacing:-.02em;margin-top:10px}
+.acts{gap:10px!important;margin:20px 0 8px!important}
+.act{border-radius:18px!important;border:1px solid var(--edge);background:var(--paper)!important;min-height:76px;font-size:12.5px!important;font-weight:500}
+.act svg{width:22px;height:22px}
+.sec{border-radius:var(--r-card)}
+.sheet .bd label{font-size:13px;color:var(--mute);font-weight:500}
+.sheet .bd input:not([type=checkbox]):not([type=radio]),.sheet .bd select,.sheet .bd textarea{border-radius:14px!important;border:1px solid var(--edge)!important;min-height:46px}
+
+/* Calendar: month card reads as one object */
+.mcal{padding:14px 10px 10px!important}
+.mhead b{font-size:19px;letter-spacing:-.01em}
+.mgrid .cd{min-height:48px}
+.addday{border-radius:16px!important;min-height:48px}
+
+/* Expenses: summary numbers read as a header, not a table */
+.xsum{background:var(--paper);padding:16px 14px!important}
+.xsum .kv b{font-size:20px!important;letter-spacing:-.02em}

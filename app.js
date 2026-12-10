@@ -42,7 +42,25 @@ const dval = s => { if (!s) return null; const t = Date.parse(s.length === 10 ? 
 const name = c => (`${c.first_name || ""} ${c.last_name || ""}`).trim() || c.email || "Unnamed";
 const tlOf = c => tl.get(c.id) || [];
 function lastTouch(c) { const ts = [dval(c.last_emailed), dval(c.last_reply), ...tlOf(c).map(x => dval(x.happened_on))]; const m = String(c.notes || "").match(/Submitted ([A-Z][a-z]{2} \d{1,2}, \d{4})/); if (m) ts.push(dval(m[1])); const f = ts.filter(Boolean); return f.length ? Math.max(...f) : dval(c.created_at) }
-const needsFollow = c => !CLOSED.includes(c.status) && (Date.now() - (lastTouch(c) || 0)) > 7 * 864e5;
+/* Follow-up timing per stage (Alexander's settings, Dec 2026). Returns when the next follow-up is due. */
+const HR = 36e5, DY = 864e5;
+function stageSince(c) { const e = tlOf(c).filter(x => x.kind === "Stage" && x.body === "Moved to " + c.status).map(x => dval(x.happened_on) || dval(x.created_at)).filter(Boolean); return e.length ? Math.max(...e) : null }
+function realTouches(c) { return [dval(c.last_emailed), dval(c.last_reply), ...tlOf(c).filter(x => x.kind !== "Stage").map(x => dval(x.happened_on))].filter(Boolean) }
+function followAt(c) {
+  const lt = lastTouch(c) || 0;
+  switch (c.status) {
+    case "New Lead": { const t = realTouches(c); return t.length ? Math.max(...t) + DY : (dval(c.created_at) || lt) + 2 * HR }  // 2 hours, then daily
+    case "Awaiting Response": return lt + 3 * DY;
+    case "In Conversation": return lt + 2 * DY;
+    case "Quoted": return lt + DY;
+    case "Sourcing": return lt + 2 * DY;
+    case "Bought": { const b = dval(c.bought_on) || stageSince(c) || lt; return lt < b + 14 * DY ? b + 14 * DY : lt + 90 * DY }  // 2 weeks, then every 3 months
+    case "No Response": { const s = stageSince(c) || lt, k = realTouches(c).filter(t => t >= s).length; return k === 0 ? s + 7 * DY : lt + (k === 1 ? 14 : 30) * DY }  // 1 week, 2 weeks, then monthly
+    case "Backed Out": return lt + 30 * DY;
+  }
+  return lt + 7 * DY;
+}
+const needsFollow = c => Date.now() > followAt(c);
 function value(c) { const v = num(c.deal_value); if (v) return { v, est: false }; const b = num(c.budget); return { v: b, est: !!b } }
 function ago(t) { if (!t) return "No contact logged"; const d = Math.floor((Date.now() - t) / 864e5); return d <= 0 ? "Today" : d === 1 ? "Yesterday" : d + " days ago" }
 const shopFor = c => { const e = String(c.email || "").toLowerCase().trim(); return e ? shop.get(e) : null };
@@ -655,7 +673,7 @@ function todayItems() {
 }
 function renderToday() {
   const box = $("#today"); if (!box) return; const items = todayItems(), f = clients.filter(needsFollow).length;
-  box.innerHTML = items.length || f ? `<h3 class="ghead">Today · ${items.length + (f ? 1 : 0)}</h3><div class="ilist">${f ? `<button class="irow" data-today="follow"><span class="av a1">${f}</span><span class="it"><span class="in"><b>${f} client${f === 1 ? " needs" : "s need"} a follow-up</b></span><span class="is">No contact in 7+ days</span></span><span class="ia"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2"><path d="m9 6 6 6-6 6"/></svg></span></button>` : ""}${items.map((x, i) => `<button class="irow" data-ti="${i}"><span class="av ${x.k === "review" ? "a1" : x.k === "stall" ? "a3" : avClass(x.c)}">${x.k === "review" ? "★" : x.k === "bday" ? "🎂" : x.k === "appt" ? "🗓" : x.k === "xrem" ? "🧾" : esc(initials(x.c))}</span><span class="it"><span class="in"><b>${esc(x.t)}</b></span><span class="is">${esc(x.s)}</span></span><span class="ia">${x.k === "stall" || x.k === "appt" || x.k === "xrem" ? "Open" : "Send"}</span></button>`).join("")}</div><h3 class="ghead">All clients</h3>` : "";
+  box.innerHTML = items.length || f ? `<h3 class="ghead">Today · ${items.length + (f ? 1 : 0)}</h3><div class="ilist">${f ? `<button class="irow" data-today="follow"><span class="av a1">${f}</span><span class="it"><span class="in"><b>${f} client${f === 1 ? " needs" : "s need"} a follow-up</b></span><span class="is">Due by each stage's follow-up timing</span></span><span class="ia"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2"><path d="m9 6 6 6-6 6"/></svg></span></button>` : ""}${items.map((x, i) => `<button class="irow" data-ti="${i}"><span class="av ${x.k === "review" ? "a1" : x.k === "stall" ? "a3" : avClass(x.c)}">${x.k === "review" ? "★" : x.k === "bday" ? "🎂" : x.k === "appt" ? "🗓" : x.k === "xrem" ? "🧾" : esc(initials(x.c))}</span><span class="it"><span class="in"><b>${esc(x.t)}</b></span><span class="is">${esc(x.s)}</span></span><span class="ia">${x.k === "stall" || x.k === "appt" || x.k === "xrem" ? "Open" : "Send"}</span></button>`).join("")}</div><h3 class="ghead">All clients</h3>` : "";
   box.onclick = e => {
     if (e.target.closest("[data-today=follow]")) { $("#followBtn").click(); return }
     const r = e.target.closest("[data-ti]"); if (!r) return; const x = items[+r.dataset.ti];
@@ -920,7 +938,7 @@ let calCursor = (() => { const d = new Date(); return new Date(d.getFullYear(), 
 const dkey = d => d.getFullYear() + "-" + d.getMonth() + "-" + d.getDate();
 function dayStartFor(day) { const d = new Date(day); d.setHours(0, 0, 0, 0); const t = new Date(); t.setHours(0, 0, 0, 0); if (+d === +t) return defaultStart(); d.setHours(10, 0, 0, 0); return d }
 function bdayIn(t, year) { const n = bdayNext(t); return n ? new Date(year, n.getMonth(), n.getDate()) : null }
-function followDue(c) { if (CLOSED.includes(c.status)) return null; const lt = lastTouch(c); if (!lt) return null; const d = new Date(lt + 7 * 864e5); d.setHours(0, 0, 0, 0); const t = new Date(); t.setHours(0, 0, 0, 0); return d < t ? t : d }
+function followDue(c) { const at = followAt(c); if (!at) return null; const d = new Date(at); d.setHours(0, 0, 0, 0); const t = new Date(); t.setHours(0, 0, 0, 0); return d < t ? t : d }
 function monthEvents(from, to) {
   const own = $("#calOwn").value, ev = new Map(), add = (d, x) => { const k = dkey(d); if (!ev.has(k)) ev.set(k, []); ev.get(k).push(x) };
   for (const a of appts) { if (a.status === "Cancelled" || (own && a.owner_email !== own)) continue; const d = new Date(a.starts_at); if (d >= from && d < to) add(d, { k: "appt", t: +d, a }) }

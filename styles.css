@@ -682,3 +682,6 @@ nav.tabs{padding-bottom:var(--tabpad,max(calc(env(safe-area-inset-bottom) * .45)
 nav.tabs a{min-height:0;padding:6px 0 1px;gap:2px;font-size:10.5px}
 nav.tabs a svg{width:24px;height:24px}
 nav.tabs .tabpill{top:3px;height:44px;border-radius:14px}
+
+/* stretch over the iOS standalone bottom strip (measured in index.html) */
+#app:not([hidden]){bottom:calc(-1 * var(--appx,0px))}

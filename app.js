@@ -1092,11 +1092,36 @@ function renderExpenses() {
   const byCat = new Map(); real.forEach(x => byCat.set(x.category, (byCat.get(x.category) || 0) + (+x.amount || 0)));
   const cats = [...byCat.entries()].sort((a, c) => c[1] - a[1]), mx = cats.length ? cats[0][1] : 1;
   const paid = n => real.filter(x => x.paid_by === n).reduce((a, x) => a + (+x.amount || 0), 0);
-  $("#xSum").innerHTML = real.length ? `<div class="panel xsum"><div class="kv"><div><b class="s">${usd2(tot)}</b><span>${{ week: "this week", month: "this month", year: "this year", all: "all time" }[xPeriod]}</span></div><div><b class="s">${usd2(paid("Alexander"))}</b><span>paid by Alexander</span></div><div><b class="s">${usd2(paid("Arturo"))}</b><span>paid by Arturo</span></div></div>${cats.length > 1 ? `<div style="margin-top:12px">${cats.map(([c, v]) => `<div class="bar"><span>${xIcon(c)} ${esc(c)}</span><i style="width:${Math.max(4, v / mx * 100)}%"></i><em class="s">${money(v)}</em></div>`).join("")}</div>` : ""}</div>` : "";
+  $("#xSum").innerHTML = real.length ? xDash(real, tot, paid, cats) : "";
   const groups = new Map(); rows.forEach(x => { if (!groups.has(x.spent_on)) groups.set(x.spent_on, []); groups.get(x.spent_on).push(x) });
   list.innerHTML = rows.length ? [...groups.entries()].map(([d, xs]) => `<h3 class="ghead">${esc(dayLabel(Date.parse(d + "T12:00:00")))}<span class="gsum">${money(xs.filter(x => x.category !== SETTLE).reduce((a, x) => a + (+x.amount || 0), 0))}</span></h3><div class="ilist">${xs.map(xRow).join("")}</div>`).join("")
     : `<div class="empty">${expenses.length ? "No expenses in this view." : "No expenses yet. Tap + to log labels, shipping, authentication, meals and more."}</div>`;
   renderAdsBar();
+}
+
+/* ---------- expenses dashboard: big total, trend bars, who-paid gauge, by category ---------- */
+function xSeries(real) {
+  const n = new Date(); n.setHours(0, 0, 0, 0); const sum = (a, b) => real.filter(x => x.spent_on >= a && x.spent_on < b).reduce((t, x) => t + (+x.amount || 0), 0);
+  const D = d => localDate(d), add = (d, k) => { const x = new Date(d); x.setDate(x.getDate() + k); return x };
+  if (xPeriod === "week") { const m = mondayOf(); return [...Array(7)].map((_, k) => { const d = add(m, k); return { l: d.toLocaleDateString("en-US", { weekday: "short" }), v: sum(D(d), D(add(d, 1))), now: +d === +n } }) }
+  if (xPeriod === "month") { const days = new Date(n.getFullYear(), n.getMonth() + 1, 0).getDate(); return [...Array(days)].map((_, k) => { const d = new Date(n.getFullYear(), n.getMonth(), k + 1); return { l: k === 0 || (k + 1) % 5 === 0 || +d === +n ? String(k + 1) : "", v: sum(D(d), D(add(d, 1))), now: +d === +n, future: d > n } }) }
+  const months = xPeriod === "year" ? n.getMonth() + 1 : 12, y0 = xPeriod === "year" ? new Date(n.getFullYear(), 0, 1) : new Date(n.getFullYear(), n.getMonth() - 11, 1);
+  return [...Array(months)].map((_, k) => { const a = new Date(y0.getFullYear(), y0.getMonth() + k, 1), b = new Date(a.getFullYear(), a.getMonth() + 1, 1); return { l: a.toLocaleDateString("en-US", { month: "narrow" }), v: sum(D(a), D(b)), now: a.getMonth() === n.getMonth() && a.getFullYear() === n.getFullYear() } });
+}
+function bigMoney(v) { const [d, c] = usd2(v).split("."); return `<span class="bigm s">${esc(d)}<small>.${esc(c)}</small></span>` }
+function xDash(real, tot, paid, cats) {
+  const lbl = { week: "this week", month: "this month", year: "this year", all: "all time" }[xPeriod];
+  const ser = xSeries(real), mx = Math.max(1, ...ser.map(x => x.v));
+  const bars = `<div class="xbars" style="--n:${ser.length}">${ser.map(x => `<div class="xb${x.now ? " now" : ""}${x.future ? " fut" : ""}"><i style="height:${x.v ? Math.max(4, x.v / mx * 100) : 0}%" title="${esc(money(x.v))}"></i><span>${esc(x.l)}</span></div>`).join("")}</div>`;
+  const a = paid("Alexander"), r = paid("Arturo"), both = a + r || 1, pa = a / both * 100;
+  const arc = "M 12 62 A 50 50 0 0 1 112 62";
+  const gauge = `<svg class="xgauge" viewBox="0 0 124 70" aria-hidden="true"><path d="${arc}" pathLength="100" class="gt0"/><path d="${arc}" pathLength="100" class="ga" style="stroke-dasharray:${pa} 100"/><path d="${arc}" pathLength="100" class="gr" style="stroke-dasharray:0 ${pa} ${100 - pa} 100"/></svg>`;
+  const shared = real.filter(x => x.split !== false).length, personal = real.length - shared;
+  return `<div class="xcard xhero"><p class="xk">Total spent ${esc(lbl)}</p>${bigMoney(tot)}${bars}</div>
+  <h3 class="ghead">Who paid</h3>
+  <div class="xcard xwho"><div class="xg">${gauge}<b>${real.length}</b><span>expense${real.length === 1 ? "" : "s"}</span></div>
+    <ul class="xleg"><li><i class="ga"></i><b class="s">${usd2(a)}</b><span>Alexander</span></li><li><i class="gr"></i><b class="s">${usd2(r)}</b><span>Arturo</span></li><li><i class="gs"></i><b>${shared}</b><span>Shared 50/50</span></li><li><i class="gp"></i><b>${personal}</b><span>Personal</span></li></ul></div>
+  ${cats.length ? `<h3 class="ghead">Spending by category</h3><div class="xcard xbycat">${cats.map(([c, v]) => `<div class="xcat"><span class="xci">${xIcon(c)}</span><span class="xcn"><b>${esc(c)}</b><i><em style="width:${Math.max(3, v / cats[0][1] * 100)}%"></em></i></span><b class="s">${usd2(v)}</b></div>`).join("")}</div>` : ""}`;
 }
 function xRow(x) {
   const w = x.stock_id && stock.find(s => s.id === x.stock_id);

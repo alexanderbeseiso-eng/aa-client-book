@@ -759,3 +759,57 @@ main input[type=search],main select{min-height:44px;border-radius:14px!important
 /* Expenses: summary numbers read as a header, not a table */
 .xsum{background:var(--paper);padding:16px 14px!important}
 .xsum .kv b{font-size:20px!important;letter-spacing:-.02em}
+
+/* v42: Instagram-style tab bar: icon only, bold rounded glyphs */
+nav.tabs a .tl{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+nav.tabs a{padding:11px 0!important;gap:0!important;color:light-dark(#3E4A44,#C9D3CD)!important}
+nav.tabs a svg{width:27px!important;height:27px!important}
+nav.tabs a.on,nav.tabs a.on svg{color:light-dark(#0F3A2C,#FFFFFF)!important}
+nav.tabs a.on svg{stroke-width:2.5}
+nav.tabs .tabpill{background:light-dark(rgba(15,58,44,.10),rgba(255,255,255,.12))!important;box-shadow:none!important}
+#scroller{padding-bottom:calc(var(--pillb) + 80px)}
+
+/* v42: expenses dashboard (analytics style) */
+.xcard{background:var(--paper);border:1px solid var(--edge);border-radius:24px;padding:18px 18px 16px}
+.xk{margin:0;color:var(--mute);font-size:15px;font-weight:500}
+.bigm{display:block;font-size:46px;font-weight:600;letter-spacing:-.035em;line-height:1.05;margin:6px 0 4px;font-variant-numeric:tabular-nums;color:var(--ink)}
+.bigm small{font-size:24px;letter-spacing:-.02em}
+.xbars{display:grid;grid-template-columns:repeat(var(--n),1fr);gap:8px;align-items:end;height:150px;margin-top:16px}
+.xb{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;gap:7px;min-width:0}
+.xb i{display:block;width:100%;max-width:44px;border-radius:9px 9px 3px 3px;background:linear-gradient(180deg,light-dark(#2E7D5B,#6FDE8E),light-dark(#1E5A41,#3FAE6A));min-height:0;transition:height .5s cubic-bezier(.2,.8,.2,1)}
+.xb span{font-size:11.5px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.xb.now span{color:var(--ink);font-weight:600}
+.xbars[style*="--n:12"] .xb span,.xbars[style*="--n:11"] .xb span,.xbars[style*="--n:10"] .xb span{font-size:10px}
+.xwho{display:grid;grid-template-columns:150px 1fr;gap:16px;align-items:center}
+.xg{position:relative;display:grid;justify-items:center}
+.xg svg{width:150px;height:auto;display:block}
+.xg b{position:absolute;top:34px;font-size:34px;font-weight:600;letter-spacing:-.03em}
+.xg span{font-size:12.5px;color:var(--mute);margin-top:2px}
+.xgauge path{fill:none;stroke-width:12}
+.xgauge .gt0{stroke:var(--fill);stroke-linecap:round}
+.xgauge .ga{stroke:#E2BE72}
+.xgauge .gr{stroke:light-dark(#2E7D5B,#5BC98A)}
+.xleg{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.xleg li{display:grid;grid-template-columns:4px auto 1fr;align-items:center;gap:10px}
+.xleg li i{width:4px;height:20px;border-radius:3px}
+.xleg li b{font-size:17px;font-weight:600;font-variant-numeric:tabular-nums}
+.xleg li span{color:var(--mute);font-size:13px;text-align:right}
+.xleg .ga{background:#E2BE72}.xleg .gr{background:light-dark(#2E7D5B,#5BC98A)}.xleg .gs{background:#7FA8E8}.xleg .gp{background:#E58B7E}
+.xbycat{padding:8px 16px}
+.xcat{display:grid;grid-template-columns:44px 1fr auto;gap:12px;align-items:center;padding:10px 0}
+.xcat+.xcat{border-top:1px solid var(--edge)}
+.xci{width:44px;height:44px;border-radius:14px;background:var(--fill);display:grid;place-items:center;font-size:21px}
+.xcn{display:grid;gap:7px}.xcn b{font-size:16px;font-weight:600}
+.xcn i{display:block;height:5px;border-radius:5px;background:var(--fill);overflow:hidden}
+.xcn em{display:block;height:100%;border-radius:5px;background:#E2BE72}
+.xcat>b{font-size:17px;font-weight:600;font-variant-numeric:tabular-nums}
+#xSum{margin-top:12px}
+@media(max-width:360px){.xwho{grid-template-columns:1fr}.bigm{font-size:40px}}
+.xbars[style*="--n:28"],.xbars[style*="--n:29"],.xbars[style*="--n:30"],.xbars[style*="--n:31"]{gap:3px}
+.xbars[style*="--n:28"] .xb i,.xbars[style*="--n:29"] .xb i,.xbars[style*="--n:30"] .xb i,.xbars[style*="--n:31"] .xb i{border-radius:4px 4px 2px 2px}
+.xb span{overflow:visible;text-overflow:clip;min-height:14px}
+.xb.fut i{opacity:.35}
+.xb.now i{box-shadow:0 0 0 2px light-dark(rgba(15,58,44,.25),rgba(255,255,255,.28))}
+.xwho{grid-template-columns:124px minmax(0,1fr);gap:12px;padding:16px 14px}
+.xg svg{width:124px}.xg b{top:26px;font-size:30px}
+.xleg li{gap:8px}.xleg li b{font-size:15.5px}.xleg li span{font-size:12.5px;white-space:nowrap}

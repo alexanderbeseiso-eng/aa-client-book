@@ -664,3 +664,21 @@ nav.tabs a svg{width:25px;height:25px}
 .fudot{font-size:20px;color:#C98A1B}
 .addday{width:100%;margin-top:10px}
 .sc.picking .tag.k{display:none}
+
+/* tick-off follow-ups */
+.chip.fdone{display:inline-flex;align-items:center;gap:5px;border:0;font:inherit;font-size:12px;font-weight:600;cursor:pointer;-webkit-tap-highlight-color:transparent;position:relative}
+.chip.fdone::after{content:"";position:absolute;inset:-8px -4px}
+.fdone .ck{width:13px;height:13px;border-radius:50%;border:1.6px solid currentColor;display:inline-block;flex:none;transition:background .15s,border-color .15s;position:relative}
+.fdone.done .ck,.fdone:active .ck{background:var(--btn);border-color:var(--btn)}
+.fdone.done .ck::after{content:"";position:absolute;left:3.5px;top:1px;width:3px;height:6px;border:solid #fff;border-width:0 1.6px 1.6px 0;transform:rotate(45deg)}
+.ckbtn{display:inline-grid;place-items:center;width:34px;height:34px;color:#C98A1B;cursor:pointer}
+.ckbtn .ck{width:22px;height:22px;border-width:2px}
+.ckbtn.done .ck::after{left:6px;top:2px;width:5px;height:10px;border-width:0 2px 2px 0}
+.toast .tundo{border:0;background:rgba(255,255,255,.18);color:inherit;font:inherit;font-weight:700;padding:5px 12px;border-radius:999px;margin-left:12px;cursor:pointer}
+#toast[style*="flex"]{align-items:center}
+
+/* standard iPhone tab bar height on a fresh home-screen install (~49pt + home indicator) */
+nav.tabs{padding-bottom:max(calc(env(safe-area-inset-bottom) - 4px),8px)}
+nav.tabs a{min-height:0;padding:8px 0 3px;gap:2px;font-size:10.5px}
+nav.tabs a svg{width:24px;height:24px}
+nav.tabs .tabpill{top:4px;height:46px;border-radius:14px}

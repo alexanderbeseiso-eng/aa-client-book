@@ -15,7 +15,7 @@
 <link rel="icon" href="icons/icon-192.png?v=2">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=35">
+<link rel="stylesheet" href="styles.css?v=36">
 </head>
 <body>
 <div id="login" class="login" hidden>
@@ -188,9 +188,30 @@
 <div class="sheet" id="sheet"><div class="bg" id="sheetBg"></div><div class="bd" id="sheetBd"></div></div>
 <div class="toast" id="toast"></div>
 
+<script>
+/* Fit the tab bar to this phone: some installed iPhone apps already leave space under the web view
+   for the home indicator, so adding the safe-area padding on top doubles the gap. Measure it. */
+(function(){
+  var de=document.documentElement;
+  function fit(){
+    var p=document.createElement("div");p.style.cssText="position:fixed;left:0;bottom:0;width:1px;height:0;visibility:hidden;padding-bottom:env(safe-area-inset-bottom)";
+    document.body.appendChild(p);var inset=p.getBoundingClientRect().height||0;p.remove();
+    var standalone=navigator.standalone||matchMedia("(display-mode: standalone)").matches;
+    var portrait=innerHeight>=innerWidth, sh=portrait?Math.max(screen.width,screen.height):Math.min(screen.width,screen.height);
+    var gap=standalone?Math.max(0,Math.round(sh-innerHeight)):0;
+    var pad=gap>=8?Math.max(2,Math.round(inset-gap)):Math.max(6,Math.round(inset*.45));
+    de.style.setProperty("--tabpad",pad+"px");
+    window.__vp="screen "+Math.round(sh)+" · view "+innerHeight+" · inset "+Math.round(inset)+" · gap "+gap+" · pad "+pad+(standalone?" · app":"");
+  }
+  if(document.body)fit();else addEventListener("DOMContentLoaded",fit);
+  addEventListener("resize",function(){clearTimeout(fit.t);fit.t=setTimeout(fit,120)});
+  addEventListener("orientationchange",function(){setTimeout(fit,300)});
+  addEventListener("pageshow",fit);
+})();
+</script>
 <script src="vendor/qrcode.min.js"></script>
 <script src="vendor/supabase.js"></script>
 <script src="config.js"></script>
-<script type="module" src="app.js?v=35"></script>
+<script type="module" src="app.js?v=36"></script>
 </body>
 </html>

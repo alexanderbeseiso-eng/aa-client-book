@@ -678,7 +678,7 @@ nav.tabs a svg{width:25px;height:25px}
 #toast[style*="flex"]{align-items:center}
 
 /* standard iPhone tab bar height on a fresh home-screen install (~49pt + home indicator) */
-nav.tabs{padding-bottom:max(calc(env(safe-area-inset-bottom) - 4px),8px)}
-nav.tabs a{min-height:0;padding:8px 0 3px;gap:2px;font-size:10.5px}
+nav.tabs{padding-bottom:max(calc(env(safe-area-inset-bottom) * .45),6px)}
+nav.tabs a{min-height:0;padding:6px 0 1px;gap:2px;font-size:10.5px}
 nav.tabs a svg{width:24px;height:24px}
-nav.tabs .tabpill{top:4px;height:46px;border-radius:14px}
+nav.tabs .tabpill{top:3px;height:44px;border-radius:14px}

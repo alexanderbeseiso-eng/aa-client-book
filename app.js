@@ -682,7 +682,7 @@ function renderToday() {
 }
 function renderSettings() {
   const box = $("#settings"); if (!box) return; if (box.dataset.ready) { const i = $("#setBcc"); if (i && document.activeElement !== i) i.value = settings.trustpilot_bcc || ""; return } box.dataset.ready = 1;
-  box.innerHTML = `<p class="small muted" style="margin:0 0 10px;font-variant-numeric:tabular-nums">Display: ${esc(window.__vp || "")}</p><h3>Settings</h3><label for="setBcc">Trustpilot invite address (BCC)</label><div class="row"><input id="setBcc" type="email" value="${esc(settings.trustpilot_bcc || "")}" style="flex:1"><button class="btn ghost" id="setSave">Save</button></div><p class="small muted" style="margin:6px 0 0">Shopify syncs automatically every night at 3am. Your morning email arrives around 7:30am.</p><button class="btn ghost wide" id="digTest">Send me today's email now</button>`;
+  box.innerHTML = `<p class="small muted" style="margin:0 0 10px;font-variant-numeric:tabular-nums">Display: ${esc(window.__vp || "")}</p><h3>Settings</h3><label for="setBcc">Trustpilot invite address (BCC)</label><div class="row"><input id="setBcc" type="email" value="${esc(settings.trustpilot_bcc || "")}" style="flex:1"><button class="btn ghost" id="setSave">Save</button></div><p class="small muted" style="margin:6px 0 0">Shopify syncs automatically every night at 3am. Your morning email arrives around 7:30am.</p><button class="btn ghost wide" id="digTest">Send me today's email now</button><div id="pushBox"></div>`; renderPush();
   $("#digTest").onclick = async () => { const b = $("#digTest"); b.disabled = true; b.textContent = "Sending…"; const { data, error } = await sb.functions.invoke("daily-digest"); b.disabled = false; b.textContent = "Send me today's email now"; toast(error ? "Couldn't send: " + error.message : data?.error === "gmail_not_configured" ? "Add the Gmail secrets in Supabase first" : data?.error ? "Couldn't send: " + (data.detail || data.error) : `✓ Sent (${data.items} items)`) };
   $("#setSave").onclick = async () => { const v = $("#setBcc").value.trim(); const { error } = await sb.from("app_settings").upsert({ key: "trustpilot_bcc", value: v, updated_at: new Date().toISOString() }); if (error) toast("Couldn't save: " + error.message); else { settings.trustpilot_bcc = v; toast("✓ Settings saved") } };
 }
@@ -1257,4 +1257,39 @@ function renderAdsBar() {
   $("#adsPaid").onchange = async e => { const v = e.target.value; const { error } = await sb.from("app_settings").upsert({ key: "ads_paid_by", value: v, updated_at: new Date().toISOString() }); if (error) toast("Couldn't save: " + error.message); else { settings.ads_paid_by = v; toast("✓ New ad spend will be logged as paid by " + v) } };
   if ($("#adsSync")) $("#adsSync").onclick = async e => { const b = e.currentTarget; b.disabled = true; b.textContent = "Syncing…"; try { const { data } = await sb.functions.invoke("expenses", { body: { action: "sync", days: 30 } }); const add = Object.values(data || {}).reduce((a, r) => a + (r.added || 0), 0), errs = Object.entries(data || {}).filter(([, r]) => r.error); toast(errs.length ? `${SRCL[errs[0][0]]}: ${errs[0][1].error}` : `✓ Synced${add ? ` · ${add} new day${add === 1 ? "" : "s"} of ad spend` : ""}`) } catch (er) { toast("Sync failed") } b.disabled = false; b.textContent = "Sync now"; adsStatus(); loadExpenses() };
   if ($("#adsG")) $("#adsG").onclick = async () => { try { const d = await gcalCall("start", { ads: true }); if (d?.url) location.href = d.url; else toast("Couldn't start: " + (d?.error || "unknown")) } catch (e) { toast("Couldn't reach the server") } };
+}
+
+/* ---------- push notifications ---------- */
+const b64u = s => { const p = "=".repeat((4 - s.length % 4) % 4), b = atob((s + p).replace(/-/g, "+").replace(/_/g, "/")); return Uint8Array.from(b, c => c.charCodeAt(0)) };
+const pushOK = () => "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
+const isApp = () => navigator.standalone || matchMedia("(display-mode: standalone)").matches;
+async function pushState() {
+  if (!pushOK()) return isApp() ? "unsupported" : "install";
+  if (Notification.permission === "denied") return "blocked";
+  const r = await navigator.serviceWorker.ready, s = await r.pushManager.getSubscription();
+  return s ? "on" : "off";
+}
+async function pushOn() {
+  if (await Notification.requestPermission() !== "granted") throw new Error("Notifications weren't allowed");
+  const { data, error } = await sb.functions.invoke("push", { body: { action: "vapid" } });
+  if (error || !data?.publicKey) throw new Error(error?.message || "No key from server");
+  const r = await navigator.serviceWorker.ready;
+  let s = await r.pushManager.getSubscription();
+  if (!s) s = await r.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64u(data.publicKey) });
+  const j = s.toJSON();
+  const { error: e2 } = await sb.from("push_subscriptions").upsert({ endpoint: j.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth, ua: navigator.userAgent.slice(0, 200) }, { onConflict: "endpoint" });
+  if (e2) throw new Error(e2.message);
+}
+async function pushOff() {
+  const r = await navigator.serviceWorker.ready, s = await r.pushManager.getSubscription(); if (!s) return;
+  await sb.from("push_subscriptions").delete().eq("endpoint", s.endpoint); await s.unsubscribe();
+}
+async function renderPush() {
+  const box = $("#pushBox"); if (!box) return; const st = await pushState();
+  const msg = { install: "On iPhone, notifications only work from the Home Screen app. Tap Share, then Add to Home Screen, and open it from there.", unsupported: "This device doesn't support notifications. iPhone needs iOS 16.4 or later.", blocked: "Notifications are blocked for this app. Turn them on in your phone's Settings, under Notifications.", off: "Get a popup for new sourcing and sell requests, follow-ups that come due, and watches that haven't moved in a week.", on: "On for this device. You'll get new requests, follow-ups and stock reminders (8am–8pm)." }[st];
+  box.innerHTML = `<h3 style="margin-top:18px">Notifications</h3><p class="small muted" style="margin:0 0 8px">${msg}</p>${st === "off" ? '<button class="btn wide" id="pushOn">Turn on notifications</button>' : st === "on" ? '<div class="row"><button class="btn ghost" id="pushTest" style="flex:1">Send a test</button><button class="btn ghost" id="pushOff" style="flex:1">Turn off</button></div>' : ""}`;
+  const on = $("#pushOn"), off = $("#pushOff"), test = $("#pushTest");
+  if (on) on.onclick = async () => { on.disabled = true; on.textContent = "Turning on…"; try { await pushOn(); toast("✓ Notifications on"); await sb.functions.invoke("push", { body: { action: "test" } }) } catch (e) { toast("Couldn't turn on: " + e.message) } renderPush() };
+  if (off) off.onclick = async () => { await pushOff(); toast("Notifications off for this device"); renderPush() };
+  if (test) test.onclick = async () => { const { data, error } = await sb.functions.invoke("push", { body: { action: "test" } }); toast(error ? "Couldn't send: " + error.message : data?.sent ? "✓ Test sent" : "No device got it. Try turning notifications off and on.") };
 }

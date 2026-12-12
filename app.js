@@ -18,7 +18,7 @@ function toast(t) { const e = $("#toast"); e.textContent = t; e.style.display = 
 
 /* ---------- logos, theme ---------- */
 const mq = matchMedia("(prefers-color-scheme: dark)");
-function hdrLogo() { $("#hlogo").src = mq.matches ? "img/logo-cream.png" : "img/logo-green.png" }
+function hdrLogo() { $("#hlogo").src = "img/logo-cream.png" }
 hdrLogo(); mq.addEventListener("change", hdrLogo);
 $("#clogo").src = "img/logo-cream.png"; $("#photo1").src = "img/me.jpg";
 { const h = $("#head2"); if (h) { h.style.backgroundImage = 'url("img/me.jpg")'; h.style.backgroundPosition = "50% 20%"; h.querySelector("span").style.display = "none" } }
@@ -1348,5 +1348,43 @@ document.addEventListener("click", e => {
   const h = t.dataset.h;
   if (h === "follow") { if (!onlyFollow) { $("#followBtn").click(); homeFollow = true } location.hash = "clients" }
   else if (h === "leads") location.hash = "clients";
+  else if (h === "stock") { location.hash = "stock"; setTimeout(() => { const b = $('#kF [data-f="joint"]'); if (b) b.click() }) }
   else location.hash = h;
 });
+
+/* ---------- swipe between tabs (not on Pipeline, which scrolls sideways) ---------- */
+(function () {
+  const ORDER = ["home", "pipeline", "clients", "stock", "card"];
+  let sx = 0, sy = 0, st = 0, ok = false;
+  const sc = () => $("#scroller");
+  document.addEventListener("touchstart", e => {
+    ok = false; if (e.touches.length !== 1 || !sc() || !sc().contains(e.target)) return;
+    if (cur === "pipeline" || $("#sheet").classList.contains("on")) return;
+    // leave sideways-scrolling strips, fields and sliders alone
+    for (let el = e.target; el && el !== sc(); el = el.parentElement) {
+      if (el.matches("input,textarea,select,[contenteditable],.board,.vc-revs,#kF,.segc,.mgrid")) return;
+      if (el.scrollWidth > el.clientWidth + 4 && /(auto|scroll)/.test(getComputedStyle(el).overflowX)) return;
+    }
+    const t = e.touches[0]; sx = t.clientX; sy = t.clientY; st = Date.now(); ok = true;
+  }, { passive: true });
+  document.addEventListener("touchend", e => {
+    if (!ok) return; ok = false; const t = e.changedTouches[0], dx = t.clientX - sx, dy = t.clientY - sy;
+    if (Date.now() - st > 600 || Math.abs(dx) < 70 || Math.abs(dx) < Math.abs(dy) * 1.8) return;
+    const base = ["calendar", "expenses"].includes(cur) ? "home" : cur, i = ORDER.indexOf(base); if (i < 0) return;
+    const n = ORDER[i + (dx < 0 ? 1 : -1)]; if (!n) return;
+    document.documentElement.dataset.swipe = dx < 0 ? "l" : "r"; location.hash = n;
+    setTimeout(() => delete document.documentElement.dataset.swipe, 300);
+  }, { passive: true });
+})();
+
+/* ---------- tap the top of the screen to jump to the top ---------- */
+(function () {
+  const target = () => { const sh = $("#sheet"); if (sh && sh.classList.contains("on")) return $("#sheetBd") || sh; return $("#scroller") };
+  const toTop = () => { const el = target(); if (el) el.scrollTo({ top: 0, behavior: "smooth" }) };
+  // iOS status-bar tap scrolls the page itself: keep the page 1px down and treat a jump to 0 as that tap
+  const arm = () => { if (scrollY < 1) scrollTo(0, 1) };
+  addEventListener("load", () => setTimeout(arm, 300));
+  addEventListener("scroll", () => { if (scrollY <= 0) { toTop(); setTimeout(arm, 400) } }, { passive: true });
+  // and tapping the empty part of the top bar does the same
+  document.addEventListener("click", e => { const h = e.target.closest("header.top"); if (h && !e.target.closest("button,a,input,select")) toTop() });
+})();

@@ -389,7 +389,7 @@ if ($("#sgrid")) $("#sgrid").addEventListener("click", e => { const c = e.target
 let stock = [];
 const SSTAGES = ["Intake", "Listed", "Pending", "Sold", "Paid out"];
 const SITES = [["website", "Website"], ["chrono24", "Chrono24"], ["ebay", "eBay"], ["grailzee", "Grailzee"], ["instagram", "Instagram"]];
-let stockF = "mine";
+let stockF = "oncall";
 const otherName = () => me?.display === "Arturo" ? "Alexander" : "Arturo";
 const KINDL = { owned: "Owned", consigned: "Consignment", on_call: "On call" };
 const ownedLike = w => w.kind !== "consigned";
@@ -1389,3 +1389,5 @@ document.addEventListener("click", e => {
 
 addEventListener("resize", () => setTimeout(() => { const l = $("#vpLine"); if (l) l.textContent = "Display: " + (window.__vp || "") }, 200));
 addEventListener("hashchange", () => { const l = $("#vpLine"); if (l) l.textContent = "Display: " + (window.__vp || "") });
+// the Stock tab always opens on Sourcing / On call
+document.addEventListener("click", e => { if (!e.target.closest('#tabs a[data-v="stock"]')) return; setTimeout(() => { const b = $('#kF [data-f="oncall"]'); if (b && !b.classList.contains("on")) b.click() }, 0) });

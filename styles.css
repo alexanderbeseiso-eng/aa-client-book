@@ -910,6 +910,5 @@ html[data-swipe=r] .view.on{animation:vinr .22s ease-out}
 @keyframes vinr{from{opacity:.4;transform:translateX(-28px)}to{opacity:1;transform:none}}
 #scroller{touch-action:pan-y pinch-zoom}
 #v-pipeline .board{touch-action:pan-x pan-y}
-#app:not([hidden]){bottom:auto!important;height:var(--apph,100%)!important}
 .col.flash{animation:colflash 1.4s ease-out}
 @keyframes colflash{0%,30%{box-shadow:0 0 0 2px #3DBE7E;border-radius:20px}100%{box-shadow:0 0 0 2px transparent}}

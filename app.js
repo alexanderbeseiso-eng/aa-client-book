@@ -1381,10 +1381,6 @@ document.addEventListener("click", e => {
 (function () {
   const target = () => { const sh = $("#sheet"); if (sh && sh.classList.contains("on")) return $("#sheetBd") || sh; return $("#scroller") };
   const toTop = () => { const el = target(); if (el) el.scrollTo({ top: 0, behavior: "smooth" }) };
-  // iOS status-bar tap scrolls the page itself: keep the page 1px down and treat a jump to 0 as that tap
-  const arm = () => { if (scrollY < 1) scrollTo(0, 1) };
-  addEventListener("load", () => setTimeout(arm, 300));
-  addEventListener("scroll", () => { if (scrollY <= 0) { toTop(); setTimeout(arm, 400) } }, { passive: true });
   // and tapping the empty part of the top bar does the same
   document.addEventListener("click", e => { const h = e.target.closest("header.top"); if (h && !e.target.closest("button,a,input,select")) toTop() });
 })();

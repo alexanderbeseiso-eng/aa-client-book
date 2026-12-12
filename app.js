@@ -1384,3 +1384,29 @@ document.addEventListener("click", e => {
   // and tapping the empty part of the top bar does the same
   document.addEventListener("click", e => { const h = e.target.closest("header.top"); if (h && !e.target.closest("button,a,input,select")) toTop() });
 })();
+
+/* ---------- iOS Home Screen app: heal the shrunken viewport ----------
+   After the keyboard has been open once (and sometimes at launch), iOS can leave the app's
+   viewport ~60px short, with a dead black strip at the bottom and the tab bar floating too high.
+   Briefly hiding and showing the full-height app shell makes WebKit re-measure it. */
+(function () {
+  const standalone = navigator.standalone || matchMedia("(display-mode: standalone)").matches; if (!standalone) return;
+  let peak = innerHeight;
+  const full = () => { const p = innerHeight >= innerWidth; return p ? Math.max(screen.width, screen.height) : Math.min(screen.width, screen.height) };
+  addEventListener("resize", () => { peak = Math.max(peak, innerHeight) });
+  function heal() {
+    if (document.activeElement && document.activeElement.matches("input,textarea,select,[contenteditable]")) return;
+    const short = Math.max(peak, full()) - innerHeight; if (short <= 8) return;
+    const app = $("#app"), sc = $("#scroller"); if (!app || app.hidden) return;
+    const top = sc ? sc.scrollTop : 0;
+    app.style.display = "none"; void app.offsetHeight; app.style.display = "";
+    if (sc) sc.scrollTop = top;
+    setTimeout(() => dispatchEvent(new Event("resize")), 60);
+  }
+  document.addEventListener("focusout", e => { if (e.target.matches && e.target.matches("input,textarea,select")) setTimeout(heal, 160) });
+  addEventListener("load", () => setTimeout(heal, 300));
+  addEventListener("pageshow", () => setTimeout(heal, 300));
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) setTimeout(heal, 300) });
+  addEventListener("hashchange", () => setTimeout(heal, 50));
+  setTimeout(heal, 1200);
+})();

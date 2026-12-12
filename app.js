@@ -114,8 +114,10 @@ addEventListener("online", loadAll);
 document.addEventListener("visibilitychange", () => { if (!document.hidden && me) loadAll() });
 
 /* ---------- render ---------- */
-function renderAll() { renderHome(); if (typeof renderCal === "function") renderCal(); if (typeof renderExpenses === "function") renderExpenses(); renderBoard(); renderList(); if (typeof renderSource === "function") renderSource(); if (typeof renderStock === "function") renderStock(); renderShopExtra(); renderProfile(); renderToday(); renderSettings(); $("#fcount").textContent = clients.filter(needsFollow).length }
+function renderAll() { renderHome(); followNote(); if (typeof renderCal === "function") renderCal(); if (typeof renderExpenses === "function") renderExpenses(); renderBoard(); renderList(); if (typeof renderSource === "function") renderSource(); if (typeof renderStock === "function") renderStock(); renderShopExtra(); renderProfile(); renderToday(); renderSettings(); $("#fcount").textContent = clients.filter(needsFollow).length }
 function filtered() { const o = $("#ownF").value; return clients.filter(c => (!o || c.owner === o) && (!onlyFollow || needsFollow(c))) }
+function followNote() { $$(".fonly").forEach(x => x.remove()); if (!onlyFollow) return; ["#board", "#clist"].forEach(sel => { const el = $(sel); if (el) el.insertAdjacentHTML("beforebegin", `<div class="fonly"><span>Showing only clients due a follow-up</span><button type="button" class="linkbtn" data-fall>Show everyone</button></div>`) }) }
+document.addEventListener("click", e => { if (!e.target.closest("[data-fall]")) return; if (onlyFollow) $("#followBtn").click() });
 function card(c) { const v = value(c), f = needsFollow(c); return `<div class="cc" draggable="true" data-id="${c.id}"><div class="n">${esc(name(c))}</div><div class="w">${esc(c.watch_name ? [c.watch_name, c.reference].filter(Boolean).join(" · ") : (c.watch_requested || "No watch named"))}</div><div class="m"><button class="chip st" data-move="${c.id}">${esc(c.status)} ▾</button>${v.v ? `<span class="chip s">${money(v.v)}${v.est ? " est" : ""}</span>` : ""}${f ? `<button type="button" class="chip f fdone" data-fdone="${c.id}" title="Mark as followed up" aria-label="Mark ${esc(name(c))} as followed up"><i class="ck" aria-hidden="true"></i>Follow up</button>` : ""}<span class="chip">${esc(c.owner)}</span>${mailChip(c)}</div></div>` }
 function renderBoard() {
   const pq = ($("#pq") ? $("#pq").value : "").toLowerCase().trim();
@@ -1297,7 +1299,8 @@ async function renderPush() {
 /* ---------- Home dashboard (v4 redesign) ---------- */
 const HSTAGE = [["New Lead", "#5AA9FF"], ["Awaiting Response", "#A4B8FF"], ["In Conversation", "#F5B83D"], ["Quoted", "#E8A0BF"], ["Sourcing", "#3DBE7E"], ["Bought", "#E4E6E4"]];
 const kfmt = n => n >= 1e6 ? "$" + (n / 1e6).toFixed(1).replace(/\.0$/, "") + "M" : n >= 1e4 ? "$" + (n / 1e3).toFixed(1).replace(/\.0$/, "") + "k" : "$" + Math.round(n).toLocaleString("en-US");
-let homeT;
+let homeT, homeFollow = false;
+addEventListener("hashchange", () => { if (homeFollow && !location.hash.startsWith("#clients")) { homeFollow = false; if (onlyFollow) $("#followBtn").click() } });
 function renderHome() { clearTimeout(homeT); homeT = setTimeout(drawHome, 30) }
 function drawHome() {
   const box = $("#home"); if (!box || !me) return;
@@ -1343,7 +1346,7 @@ function drawHome() {
 document.addEventListener("click", e => {
   const t = e.target.closest("#home [data-h]"); if (!t) return;
   const h = t.dataset.h;
-  if (h === "follow") { if (!onlyFollow) $("#followBtn").click(); location.hash = "clients" }
+  if (h === "follow") { if (!onlyFollow) { $("#followBtn").click(); homeFollow = true } location.hash = "clients" }
   else if (h === "leads") location.hash = "clients";
   else location.hash = h;
 });

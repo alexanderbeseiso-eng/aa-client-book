@@ -684,7 +684,7 @@ function renderToday() {
 }
 function renderSettings() {
   const box = $("#settings"); if (!box) return; if (box.dataset.ready) { const i = $("#setBcc"); if (i && document.activeElement !== i) i.value = settings.trustpilot_bcc || ""; return } box.dataset.ready = 1;
-  box.innerHTML = `<p class="small muted" style="margin:0 0 10px;font-variant-numeric:tabular-nums">Display: ${esc(window.__vp || "")}</p><h3>Settings</h3><label for="setBcc">Trustpilot invite address (BCC)</label><div class="row"><input id="setBcc" type="email" value="${esc(settings.trustpilot_bcc || "")}" style="flex:1"><button class="btn ghost" id="setSave">Save</button></div><p class="small muted" style="margin:6px 0 0">Shopify syncs automatically every night at 3am. Your morning email arrives around 7:30am.</p><button class="btn ghost wide" id="digTest">Send me today's email now</button><div id="pushBox"></div>`; renderPush();
+  box.innerHTML = `<p class="small muted" id="vpLine" style="margin:0 0 10px;font-variant-numeric:tabular-nums">Display: ${esc(window.__vp || "")}</p><h3>Settings</h3><label for="setBcc">Trustpilot invite address (BCC)</label><div class="row"><input id="setBcc" type="email" value="${esc(settings.trustpilot_bcc || "")}" style="flex:1"><button class="btn ghost" id="setSave">Save</button></div><p class="small muted" style="margin:6px 0 0">Shopify syncs automatically every night at 3am. Your morning email arrives around 7:30am.</p><button class="btn ghost wide" id="digTest">Send me today's email now</button><div id="pushBox"></div>`; renderPush();
   $("#digTest").onclick = async () => { const b = $("#digTest"); b.disabled = true; b.textContent = "Sending…"; const { data, error } = await sb.functions.invoke("daily-digest"); b.disabled = false; b.textContent = "Send me today's email now"; toast(error ? "Couldn't send: " + error.message : data?.error === "gmail_not_configured" ? "Add the Gmail secrets in Supabase first" : data?.error ? "Couldn't send: " + (data.detail || data.error) : `✓ Sent (${data.items} items)`) };
   $("#setSave").onclick = async () => { const v = $("#setBcc").value.trim(); const { error } = await sb.from("app_settings").upsert({ key: "trustpilot_bcc", value: v, updated_at: new Date().toISOString() }); if (error) toast("Couldn't save: " + error.message); else { settings.trustpilot_bcc = v; toast("✓ Settings saved") } };
 }
@@ -1385,28 +1385,7 @@ document.addEventListener("click", e => {
   document.addEventListener("click", e => { const h = e.target.closest("header.top"); if (h && !e.target.closest("button,a,input,select")) toTop() });
 })();
 
-/* ---------- iOS Home Screen app: heal the shrunken viewport ----------
-   After the keyboard has been open once (and sometimes at launch), iOS can leave the app's
-   viewport ~60px short, with a dead black strip at the bottom and the tab bar floating too high.
-   Briefly hiding and showing the full-height app shell makes WebKit re-measure it. */
-(function () {
-  const standalone = navigator.standalone || matchMedia("(display-mode: standalone)").matches; if (!standalone) return;
-  let peak = innerHeight;
-  const full = () => { const p = innerHeight >= innerWidth; return p ? Math.max(screen.width, screen.height) : Math.min(screen.width, screen.height) };
-  addEventListener("resize", () => { peak = Math.max(peak, innerHeight) });
-  function heal() {
-    if (document.activeElement && document.activeElement.matches("input,textarea,select,[contenteditable]")) return;
-    const short = Math.max(peak, full()) - innerHeight; if (short <= 8) return;
-    const app = $("#app"), sc = $("#scroller"); if (!app || app.hidden) return;
-    const top = sc ? sc.scrollTop : 0;
-    app.style.display = "none"; void app.offsetHeight; app.style.display = "";
-    if (sc) sc.scrollTop = top;
-    setTimeout(() => dispatchEvent(new Event("resize")), 60);
-  }
-  document.addEventListener("focusout", e => { if (e.target.matches && e.target.matches("input,textarea,select")) setTimeout(heal, 160) });
-  addEventListener("load", () => setTimeout(heal, 300));
-  addEventListener("pageshow", () => setTimeout(heal, 300));
-  document.addEventListener("visibilitychange", () => { if (!document.hidden) setTimeout(heal, 300) });
-  addEventListener("hashchange", () => setTimeout(heal, 50));
-  setTimeout(heal, 1200);
-})();
+
+
+addEventListener("resize", () => setTimeout(() => { const l = $("#vpLine"); if (l) l.textContent = "Display: " + (window.__vp || "") }, 200));
+addEventListener("hashchange", () => { const l = $("#vpLine"); if (l) l.textContent = "Display: " + (window.__vp || "") });

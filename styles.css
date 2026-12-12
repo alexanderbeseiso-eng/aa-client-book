@@ -912,3 +912,6 @@ html[data-swipe=r] .view.on{animation:vinr .22s ease-out}
 nav.tabs{padding:5px!important}
 nav.tabs a{min-height:46px!important}
 nav.tabs .tabpill{top:5px!important;left:5px!important;height:calc(100% - 10px)!important;width:calc((100% - 10px) / 5)!important}
+/* iOS 26 Home Screen app with the translucent status bar: the viewport comes out short by the status bar
+   (WebKit bug 301108) unless the page is at least screen-tall, leaving a dead band under the tab bar. */
+@media (display-mode: standalone){html{min-height:min(100lvh,calc(100% + env(safe-area-inset-top,0px)))}}

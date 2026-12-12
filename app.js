@@ -1347,7 +1347,7 @@ document.addEventListener("click", e => {
   const t = e.target.closest("#home [data-h]"); if (!t) return;
   const h = t.dataset.h;
   if (h === "follow") { if (!onlyFollow) { $("#followBtn").click(); homeFollow = true } location.hash = "clients" }
-  else if (h === "leads") location.hash = "clients";
+  else if (h === "leads") { location.hash = "pipeline"; setTimeout(() => { const col = $('#board .col[data-s="New Lead"]'), bd = $("#board"); if (bd) bd.scrollTo({ left: 0, behavior: "smooth" }); if (col) { col.classList.remove("flash"); void col.offsetWidth; col.classList.add("flash") } }, 60) }
   else if (h === "stock") { location.hash = "stock"; setTimeout(() => { const b = $('#kF [data-f="joint"]'); if (b) b.click() }) }
   else location.hash = h;
 });

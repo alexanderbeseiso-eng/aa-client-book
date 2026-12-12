@@ -116,13 +116,13 @@ document.addEventListener("visibilitychange", () => { if (!document.hidden && me
 /* ---------- render ---------- */
 function renderAll() { renderHome(); followNote(); if (typeof renderCal === "function") renderCal(); if (typeof renderExpenses === "function") renderExpenses(); renderBoard(); renderList(); if (typeof renderSource === "function") renderSource(); if (typeof renderStock === "function") renderStock(); renderShopExtra(); renderProfile(); renderToday(); renderSettings(); $("#fcount").textContent = clients.filter(needsFollow).length }
 function filtered() { const o = $("#ownF").value; return clients.filter(c => (!o || c.owner === o) && (!onlyFollow || needsFollow(c))) }
-function followNote() { $$(".fonly").forEach(x => x.remove()); if (!onlyFollow) return; ["#board", "#clist"].forEach(sel => { const el = $(sel); if (el) el.insertAdjacentHTML("beforebegin", `<div class="fonly"><span>Showing only clients due a follow-up</span><button type="button" class="linkbtn" data-fall>Show everyone</button></div>`) }) }
+function followNote() { $$(".fonly").forEach(x => x.remove()); if (!onlyFollow) return; ["#clist"].forEach(sel => { const el = $(sel); if (el) el.insertAdjacentHTML("beforebegin", `<div class="fonly"><span>Showing only clients due a follow-up</span><button type="button" class="linkbtn" data-fall>Show everyone</button></div>`) }) }
 document.addEventListener("click", e => { if (!e.target.closest("[data-fall]")) return; if (onlyFollow) $("#followBtn").click() });
 function card(c) { const v = value(c), f = needsFollow(c); return `<div class="cc" draggable="true" data-id="${c.id}"><div class="n">${esc(name(c))}</div><div class="w">${esc(c.watch_name ? [c.watch_name, c.reference].filter(Boolean).join(" · ") : (c.watch_requested || "No watch named"))}</div><div class="m"><button class="chip st" data-move="${c.id}">${esc(c.status)} ▾</button>${v.v ? `<span class="chip s">${money(v.v)}${v.est ? " est" : ""}</span>` : ""}${f ? `<button type="button" class="chip f fdone" data-fdone="${c.id}" title="Mark as followed up" aria-label="Mark ${esc(name(c))} as followed up"><i class="ck" aria-hidden="true"></i>Follow up</button>` : ""}<span class="chip">${esc(c.owner)}</span>${mailChip(c)}</div></div>` }
 function renderBoard() {
   const pq = ($("#pq") ? $("#pq").value : "").toLowerCase().trim();
-  const list = filtered().filter(c => !pq || [name(c), c.email, c.phone, c.watch_requested, c.watch_name, c.reference, c.dial_color, c.owner, c.status].join(" ").toLowerCase().includes(pq)); let tot = 0;
-  $("#board").innerHTML = STAGES.filter(s => !(hideClosed && CLOSED.includes(s))).map(s => { const rs = list.filter(c => c.status === s); const sum = rs.reduce((a, c) => a + value(c).v, 0); if (!CLOSED.includes(s)) tot += sum; return `<div class="col" data-s="${esc(s)}"><div class="colh"><b>${esc(s)} · ${rs.length}</b><span class="s">${sum ? money(sum) : ""}</span></div>${rs.length ? rs.map(card).join("") : '<div class="empty small">Nobody here</div>'}</div>` }).join("");
+  const o = $("#ownF").value, list = clients.filter(c => !o || c.owner === o).filter(c => !pq || [name(c), c.email, c.phone, c.watch_requested, c.watch_name, c.reference, c.dial_color, c.owner, c.status].join(" ").toLowerCase().includes(pq)); let tot = 0;
+  $("#board").innerHTML = STAGES.map(s => { const rs = list.filter(c => (STAGES.includes(c.status) ? c.status : "New Lead") === s); const sum = rs.reduce((a, c) => a + value(c).v, 0); if (!CLOSED.includes(s)) tot += sum; return `<div class="col" data-s="${esc(s)}"><div class="colh"><b>${esc(s)} · ${rs.length}</b><span class="s">${sum ? money(sum) : ""}</span></div>${rs.length ? rs.map(card).join("") : '<div class="empty small">Nobody here</div>'}</div>` }).join("");
   $("#pipeTot").innerHTML = clients.length ? `Open pipeline <b class="s">${money(tot)}</b> (deal value, or budget when there's no deal value)` : "";
 }
 function renderList() {
@@ -236,7 +236,7 @@ $("#stF").innerHTML = '<option value="">All stages</option>' + STAGES.map(s => `
 ["#q", "#stF"].forEach(s => $(s).addEventListener("input", () => { renderList(); renderShopExtra() }));
 $("#ownF").addEventListener("change", renderAll);
 $("#pq").addEventListener("input", renderBoard);
-$("#hideClosed").onclick = e => { hideClosed = !hideClosed; e.currentTarget.classList.toggle("on", hideClosed); renderBoard() };
+
 $("#followBtn").onclick = e => { onlyFollow = !onlyFollow; e.currentTarget.classList.toggle("on", onlyFollow); renderAll(); if (onlyFollow && !["pipeline", "clients"].includes(cur)) location.hash = "clients" };
 function setPriv(on) { document.body.classList.toggle("priv", on); $("#privBtn").classList.toggle("on", on); $("#privBtn").setAttribute("aria-pressed", on); ls.set("aa_priv", on ? "1" : "") }
 setPriv(ls.get("aa_priv") === "1"); $("#privBtn").onclick = () => setPriv(!document.body.classList.contains("priv"));

@@ -114,7 +114,7 @@ addEventListener("online", loadAll);
 document.addEventListener("visibilitychange", () => { if (!document.hidden && me) loadAll() });
 
 /* ---------- render ---------- */
-function renderAll() { if (typeof renderCal === "function") renderCal(); if (typeof renderExpenses === "function") renderExpenses(); renderBoard(); renderList(); if (typeof renderSource === "function") renderSource(); if (typeof renderStock === "function") renderStock(); renderShopExtra(); renderProfile(); renderToday(); renderSettings(); $("#fcount").textContent = clients.filter(needsFollow).length }
+function renderAll() { renderHome(); if (typeof renderCal === "function") renderCal(); if (typeof renderExpenses === "function") renderExpenses(); renderBoard(); renderList(); if (typeof renderSource === "function") renderSource(); if (typeof renderStock === "function") renderStock(); renderShopExtra(); renderProfile(); renderToday(); renderSettings(); $("#fcount").textContent = clients.filter(needsFollow).length }
 function filtered() { const o = $("#ownF").value; return clients.filter(c => (!o || c.owner === o) && (!onlyFollow || needsFollow(c))) }
 function card(c) { const v = value(c), f = needsFollow(c); return `<div class="cc" draggable="true" data-id="${c.id}"><div class="n">${esc(name(c))}</div><div class="w">${esc(c.watch_name ? [c.watch_name, c.reference].filter(Boolean).join(" · ") : (c.watch_requested || "No watch named"))}</div><div class="m"><button class="chip st" data-move="${c.id}">${esc(c.status)} ▾</button>${v.v ? `<span class="chip s">${money(v.v)}${v.est ? " est" : ""}</span>` : ""}${f ? `<button type="button" class="chip f fdone" data-fdone="${c.id}" title="Mark as followed up" aria-label="Mark ${esc(name(c))} as followed up"><i class="ck" aria-hidden="true"></i>Follow up</button>` : ""}<span class="chip">${esc(c.owner)}</span>${mailChip(c)}</div></div>` }
 function renderBoard() {
@@ -265,7 +265,7 @@ $("#exportBtn").onclick = () => {
 };
 
 /* ---------- routing, stacked tables, offline ---------- */
-function route() { let v = (location.hash || "#card").slice(1); if (v.includes("?")) { const [h, qs] = v.split("?"); v = h; const g = new URLSearchParams(qs).get("gcal"); if (g) gcalReturn(g); history.replaceState(null, "", "#" + h) } const alias = { email: "clients", profile: "card", source: "stock" }; if (v === "source") setTimeout(() => { const b = $('#kF [data-f="oncall"]'); if (b) b.click() }); if (v === "email") { mailMode = "sub"; $$("#mailF button").forEach(x => x.classList.toggle("on", x.dataset.m === "sub")); renderList(); renderShopExtra() } cur = alias[v] || (["card", "pipeline", "stock", "clients", "calendar", "expenses"].includes(v) ? v : "card"); $$(".view").forEach(x => x.classList.toggle("on", x.id === "v-" + cur)); $$("#tabs a").forEach(a => a.classList.toggle("on", a.dataset.v === (cur === "clients" ? "pipeline" : cur))); if (!dirty) { $("#sheet").classList.remove("on"); openId = null } const sc = $("#scroller"); if (sc) sc.scrollTop = 0 }
+function route() { let v = (location.hash || "#home").slice(1); if (v.includes("?")) { const [h, qs] = v.split("?"); v = h; const g = new URLSearchParams(qs).get("gcal"); if (g) gcalReturn(g); history.replaceState(null, "", "#" + h) } const alias = { email: "clients", profile: "card", source: "stock" }; if (v === "source") setTimeout(() => { const b = $('#kF [data-f="oncall"]'); if (b) b.click() }); if (v === "email") { mailMode = "sub"; $$("#mailF button").forEach(x => x.classList.toggle("on", x.dataset.m === "sub")); renderList(); renderShopExtra() } cur = alias[v] || (["home", "card", "pipeline", "stock", "clients", "calendar", "expenses"].includes(v) ? v : "home"); $$(".view").forEach(x => x.classList.toggle("on", x.id === "v-" + cur)); $$("#tabs a").forEach(a => a.classList.toggle("on", a.dataset.v === (["calendar", "expenses"].includes(cur) ? "home" : cur))); if (!dirty) { $("#sheet").classList.remove("on"); openId = null } const sc = $("#scroller"); if (sc) sc.scrollTop = 0 }
 addEventListener("hashchange", route); route();
 new MutationObserver(() => { for (const c of document.querySelectorAll(".stack td:not([data-l])")) { let i = 0, p = c; while (p = p.previousElementSibling) i += p.colSpan; c.dataset.l = c.closest("table").rows[0].cells[i]?.textContent || "" } }).observe(document.body, { childList: true, subtree: true });
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").then(r => r.update()).catch(() => { });
@@ -423,7 +423,7 @@ function stockRows() {
   return stock.filter(w => inBucket(w)
     && (!q || [w.brand_model, w.reference, w.serial, w.dealer, cById(w.consignor_id) && name(cById(w.consignor_id)), cById(w.buyer_id) && name(cById(w.buyer_id))].join(" ").toLowerCase().includes(q)));
 }
-function renderStock() {
+function renderStock() { renderHome();
   if (!$("#kgrid")) return;
   const ob = $('#kF [data-f="other"]'); if (ob) ob.textContent = otherName() + "'s";
   const rows = stockRows(), live = stock.filter(w => !isDone(w));
@@ -1293,3 +1293,57 @@ async function renderPush() {
   if (off) off.onclick = async () => { await pushOff(); toast("Notifications off for this device"); renderPush() };
   if (test) test.onclick = async () => { const { data, error } = await sb.functions.invoke("push", { body: { action: "test" } }); toast(error ? "Couldn't send: " + error.message : data?.sent ? "✓ Test sent" : "No device got it. Try turning notifications off and on.") };
 }
+
+/* ---------- Home dashboard (v4 redesign) ---------- */
+const HSTAGE = [["New Lead", "#5AA9FF"], ["Awaiting Response", "#A4B8FF"], ["In Conversation", "#F5B83D"], ["Quoted", "#E8A0BF"], ["Sourcing", "#3DBE7E"], ["Bought", "#E4E6E4"]];
+const kfmt = n => n >= 1e6 ? "$" + (n / 1e6).toFixed(1).replace(/\.0$/, "") + "M" : n >= 1e4 ? "$" + (n / 1e3).toFixed(1).replace(/\.0$/, "") + "k" : "$" + Math.round(n).toLocaleString("en-US");
+let homeT;
+function renderHome() { clearTimeout(homeT); homeT = setTimeout(drawHome, 30) }
+function drawHome() {
+  const box = $("#home"); if (!box || !me) return;
+  const now = Date.now(), hr = new Date().getHours();
+  const greet = hr < 12 ? "Good morning" : hr < 18 ? "Good afternoon" : "Good evening";
+  const due = clients.filter(needsFollow).length, fresh = clients.filter(c => now - (dval(c.created_at) || 0) < 864e5).length;
+  const open = ["New Lead", "Awaiting Response", "In Conversation", "Quoted", "Sourcing"];
+  const pipeVal = clients.filter(c => open.includes(c.status)).reduce((a, c) => a + (value(c).v || 0), 0);
+  const counts = HSTAGE.map(([s, col]) => ({ s, col, n: clients.filter(c => c.status === s).length })).filter(x => x.n);
+  const totOpen = clients.filter(c => open.includes(c.status)).length, srcN = clients.filter(c => c.status === "Sourcing").length;
+  const frac = totOpen ? Math.min(1, srcN / totOpen) : 0, ang = Math.PI * (1 - frac);
+  const ex = (60 + 50 * Math.cos(ang)).toFixed(1), ey = (62 - 50 * Math.sin(ang)).toFixed(1);
+  // profit by week (last 8 weeks) from sold stock
+  const wk = 7 * 864e5, start = now - 8 * wk, weeks = Array(8).fill(0);
+  (typeof stock !== "undefined" ? stock : []).forEach(w => {
+    const sd = w.status_dates || {}, t = dval(sd.Sold || sd["Paid out"] || ""); if (!t || t < start) return;
+    const e = econ(w), cost = typeof expFor === "function" ? expFor(w.id) : 0, p = (e.ours || 0) - (w.kind === "consigned" ? 0 : cost);
+    weeks[Math.min(7, Math.floor((t - start) / wk))] += p;
+  });
+  const maxW = Math.max(...weeks, 0), thisWk = weeks[7], anySales = weeks.some(x => x);
+  const bars = weeks.map((v, i) => `<div class="hb"><i style="height:${anySales ? Math.max(6, v / (maxW || 1) * 100) : [30, 45, 38, 60, 50, 42, 55, 35][i]}%"${anySales ? "" : ' class="ghost"'}></i><span>${i === 7 ? "Now" : (7 - i) + "w"}</span></div>`).join("");
+  const live = (typeof stock !== "undefined" ? stock : []).filter(w => ["owned", "consigned"].includes(w.kind) && !isDone(w));
+  const stale = live.filter(w => { const ds = Object.values(w.status_dates || {}).map(dval).filter(Boolean); return now - Math.max(dval(w.created_at) || 0, ...ds) >= 7 * 864e5 }).length;
+  const ms = new Date(); ms.setDate(1); ms.setHours(0, 0, 0, 0);
+  const spent = (typeof expenses !== "undefined" ? expenses : []).filter(x => (dval(x.spent_on) || 0) >= +ms).reduce((a, x) => a + (num(x.amount) || 0), 0);
+  const photo = $("#photo1")?.src;
+  box.innerHTML = `<div class="hhead"><span class="hav"${photo ? ` style="background-image:url('${esc(photo)}')"` : ""}>${photo ? "" : esc((me.display || "A")[0])}</span><div><div class="hsub">${greet}</div><h1>${esc(me.display || "Alexander")}</h1></div></div>
+  <div class="hgrid2">
+    <button class="htile" data-h="follow"><span class="hl">Follow-ups due<i style="background:#F5B83D"></i></span><b>${due}</b><span class="hf ${due ? "go" : ""}">${due ? "Tap to clear" : "All caught up"}</span></button>
+    <button class="htile" data-h="leads"><span class="hl">New leads<i style="background:#5AA9FF"></i></span><b>${fresh}</b><span class="hf">Last 24 hours</span></button>
+  </div>
+  <button class="hcard" data-h="pipeline"><div class="hrow"><h2>Pipeline</h2><span class="hlink">View all</span></div>
+    <div class="hpipe"><div class="gauge"><svg viewBox="0 0 120 70" aria-hidden="true"><path d="M10 62 A50 50 0 0 1 110 62" fill="none" stroke="#1E2220" stroke-width="10" stroke-linecap="round"/>${frac > 0.005 ? `<path d="M10 62 A50 50 0 ${frac > .5 ? 0 : 0} 1 ${ex} ${ey}" fill="none" stroke="#3DBE7E" stroke-width="10" stroke-linecap="round"/>` : ""}</svg><b>${pipeVal ? kfmt(pipeVal) : totOpen}</b><span>${pipeVal ? "open value" : "open deals"}</span></div>
+    <div class="hstages">${counts.map(x => `<div><i style="background:${x.col}"></i><span>${esc(x.s)}</span><b>${x.n}</b></div>`).join("") || '<div><span>No open deals</span></div>'}</div></div></button>
+  <div class="hcard"><div class="hrow"><span class="hl">Profit, last 8 weeks</span><span class="hsub">${anySales ? "From sold stock" : "No sales logged yet"}</span></div>
+    <div class="hbig">${anySales ? usd2(thisWk).replace(/\.00$/, "") : "$0"}<small> this week</small></div><div class="hbars">${bars}</div></div>
+  <div class="hgrid2">
+    <button class="htile" data-h="stock"><span class="hl">Stock</span><b class="m">${live.length} watch${live.length === 1 ? "" : "es"}</b><span class="hf ${stale ? "warn" : ""}">${stale ? stale + " unmoved 7+ days" : "All moving"}</span></button>
+    <button class="htile" data-h="expenses"><span class="hl">Expenses</span><b class="m">${usd2(spent).replace(/\.00$/, "")}</b><span class="hf">This month</span></button>
+  </div>
+  <div class="hgrid3"><a class="hshort" href="#calendar"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>Calendar</a><a class="hshort" href="#expenses"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="18" height="13" rx="3"/><path d="M3 10h18M7 15h4"/></svg>Expenses</a><a class="hshort" href="#source"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6"/><path d="m20 20-4.5-4.5"/></svg>Sourcing</a></div>`;
+}
+document.addEventListener("click", e => {
+  const t = e.target.closest("#home [data-h]"); if (!t) return;
+  const h = t.dataset.h;
+  if (h === "follow") { if (!onlyFollow) $("#followBtn").click(); location.hash = "clients" }
+  else if (h === "leads") location.hash = "clients";
+  else location.hash = h;
+});

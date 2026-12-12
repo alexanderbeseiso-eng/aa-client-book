@@ -813,3 +813,88 @@ nav.tabs .tabpill{background:light-dark(rgba(15,58,44,.10),rgba(255,255,255,.12)
 .xwho{grid-template-columns:124px minmax(0,1fr);gap:12px;padding:16px 14px}
 .xg svg{width:124px}.xg b{top:26px;font-size:30px}
 .xleg li{gap:8px}.xleg li b{font-size:15.5px}.xleg li span{font-size:12.5px;white-space:nowrap}
+
+/* ==========================================================================
+   v4 redesign (Dec 11, 2026): true black, soft gray cards, A&A green accent,
+   one sans font (Geist), icons-only floating tab bar, Home dashboard.
+   The business card itself stays A&A green.
+   ========================================================================== */
+:root,:root[data-theme=light],:root[data-theme=dark]{color-scheme:dark;
+--bg:#000;--paper:#111312;--paper2:#171A18;--ink:#F2F3F2;--mute:#9BA29D;
+--line:#1E2220;--edge:#1E2220;--fill:rgba(255,255,255,.06);--sand:#111312;
+--tint:#7FE3AE;--btn:#3DBE7E;--gold:#F5B83D;--warn:#F5C96A;--bad:#F08A80;
+--glass:rgba(10,11,10,.86);--shadow:none;--r-card:22px;--accent:#3DBE7E;--accent-soft:#173826}
+body,button,input,select,textarea{font-family:Geist,system-ui,-apple-system,sans-serif!important}
+h1,h2,h3,.who h2,.chead h1,.vc-name h2,.lbox h1{font-family:Geist,system-ui,sans-serif!important;font-weight:600;letter-spacing:-.025em}
+h1{font-size:30px}h2{font-size:20px}h3{font-size:17px}
+body,#app{background:#000}
+header.top{background:#000!important;border-bottom:0!important}
+header.top .ic{background:#111312;border:1px solid #262A27;color:var(--ink)}
+.ic.on{background:var(--accent-soft)!important;color:#CFF3DD!important;border-color:#2E6B49!important}
+.ltitle h1{font-size:30px}
+/* buttons */
+.btn{background:var(--btn)!important;color:#04140B!important;border-radius:999px!important;font-weight:600}
+.btn.ghost{background:var(--fill)!important;color:var(--ink)!important}
+.btn.danger{color:var(--bad)!important;background:transparent!important}
+/* surfaces */
+.panel,.sec,.ilist,.mcal,.xsum,.recbox,.sc,.cc,.act,.tally{background:var(--paper)!important;border:1px solid var(--edge)!important;border-radius:var(--r-card)!important;box-shadow:none!important}
+main input,main select,main textarea,.sheet .bd input:not([type=checkbox]):not([type=radio]),.sheet .bd select,.sheet .bd textarea{background:#111312!important;border:1px solid #1E2220!important;border-radius:16px!important;color:var(--ink)}
+.segc{background:#0C0D0C!important;border:1px solid #1E2220!important}
+.segc button.on{background:#1C1F1D!important;color:var(--ink)!important}
+.chip{border-radius:999px}
+.chip.f{background:#3A2C0E!important;color:#F5C96A!important}
+.sheet .bd{background:#0B0C0B!important}
+.toast{background:#1C1F1D!important;color:var(--ink)!important;border:1px solid #2A2F2C}
+/* pipeline: Board/Clients switch is now the tab bar */
+.pseg{display:none!important}
+.board .col{background:transparent!important}
+.cc{padding:14px!important;border-radius:20px!important}
+.cc .n{font-weight:600}
+/* floating pill tab bar, icons only */
+nav.tabs{background:rgba(20,22,21,.92)!important;border:1px solid #262A27!important;border-radius:999px!important;-webkit-backdrop-filter:blur(20px)!important;backdrop-filter:blur(20px)!important;box-shadow:0 12px 32px rgba(0,0,0,.6)!important;padding:7px!important;left:16px!important;right:16px!important}
+nav.tabs a{min-height:50px!important;padding:0!important;justify-content:center!important;align-items:center!important;color:#C9CDCA!important;border-radius:999px}
+nav.tabs a .tl{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+nav.tabs a svg{width:24px!important;height:24px!important}
+nav.tabs a.on,nav.tabs a.on svg{color:#7FE3AE!important}
+nav.tabs .tabpill{background:#173826!important;box-shadow:none!important;border-radius:999px!important;top:7px!important;left:7px!important;height:calc(100% - 14px)!important;width:calc((100% - 14px) / 5)!important}
+/* Home */
+#home{display:flex;flex-direction:column;gap:14px;padding-bottom:10px}
+.hhead{display:flex;align-items:center;gap:12px;margin:2px 2px 6px}
+.hav{width:46px;height:46px;border-radius:50%;background:#1C1F1D center/cover;display:grid;place-items:center;font-weight:600;color:var(--mute);flex:none}
+.hhead h1{font-size:24px}.hsub{font-size:13px;color:var(--mute)}
+.hgrid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.hgrid3{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.htile,.hcard{all:unset;box-sizing:border-box;cursor:pointer;background:#111312;border:1px solid #1E2220;border-radius:22px;padding:16px;display:flex;flex-direction:column;gap:8px;color:var(--ink);transition:transform .15s,background .15s}
+.htile:active,.hcard:active,.hshort:active{transform:scale(.98);background:#151816}
+.htile:focus-visible,.hcard:focus-visible{outline:2px solid #3DBE7E;outline-offset:2px}
+.hl{display:flex;align-items:center;justify-content:space-between;font-size:13px;color:#9BA29D}
+.hl i{width:8px;height:8px;border-radius:50%}
+.htile b{font-size:34px;font-weight:600;letter-spacing:-.03em;line-height:1.1}
+.htile b.m{font-size:22px}
+.hf{font-size:12px;color:#9BA29D}.hf.go{color:#7FE3AE}.hf.warn{color:#F5B83D}
+.hrow{display:flex;justify-content:space-between;align-items:baseline}
+.hrow h2{font-size:16px}.hlink{font-size:13px;color:#7FE3AE}
+.hpipe{display:flex;align-items:center;gap:18px}
+.gauge{position:relative;width:128px;flex:none;text-align:center}
+.gauge svg{width:128px;height:75px;display:block}
+.gauge b{display:block;font-size:22px;font-weight:600;margin-top:-30px;letter-spacing:-.02em}
+.gauge span{font-size:11px;color:#9BA29D}
+.hstages{flex:1;display:flex;flex-direction:column;gap:7px;font-size:13px}
+.hstages div{display:flex;align-items:center;gap:8px}
+.hstages i{width:3px;height:14px;border-radius:2px;flex:none}
+.hstages span{flex:1;color:#9BA29D}.hstages b{font-weight:600}
+.hbig{font-size:28px;font-weight:600;letter-spacing:-.03em}.hbig small{font-size:13px;color:#9BA29D;font-weight:400;letter-spacing:0}
+.hbars{display:flex;align-items:flex-end;gap:8px;height:84px;margin-top:4px}
+.hb{flex:1;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:6px}
+.hb i{display:block;width:100%;border-radius:8px;background:linear-gradient(#7FE3AE,#3DBE7E);animation:hgrow .5s cubic-bezier(.2,.8,.2,1) both}
+.hb i.ghost{background:#1C1F1D}
+.hb span{font-size:10px;color:#6E756F}
+@keyframes hgrow{from{transform:scaleY(.2);transform-origin:bottom;opacity:.3}to{transform:none;opacity:1}}
+.hshort{display:flex;flex-direction:column;align-items:center;gap:6px;padding:14px 6px;border-radius:20px;background:#111312;border:1px solid #1E2220;color:var(--ink)!important;text-decoration:none;font-size:13px;font-weight:500}
+.hshort svg{width:22px;height:22px;fill:none;stroke:#7FE3AE;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+@media (prefers-reduced-motion:reduce){.hb i{animation:none}}
+/* view switch: quick fade */
+.view.on{animation:vin .18s ease-out}
+@keyframes vin{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+/* the business card keeps the A&A green look */
+#v-card .vc{background:#0F3A2C!important;border:0!important}
